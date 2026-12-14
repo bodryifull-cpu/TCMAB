@@ -1,0 +1,5 @@
+LIBRARY CopySAB
+
+EXPORTS
+    StartHook
+    StopHook

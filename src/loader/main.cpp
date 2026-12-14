@@ -1,0 +1,419 @@
+// copysab-loader: CLI that loads CopySAB.dll into explorer.exe and controls it.
+//
+// Commands:
+//   run [dllPath]      Inject CopySAB.dll into explorer.exe and call StartHook.
+//   stop [dllPath]     Call StopHook in explorer.exe, then unload the DLL.
+//   status [dllPath]   Report whether CopySAB.dll is loaded in explorer.exe.
+//   install [dllPath]  Register autorun (HKCU Run key) for "run" command.
+//   uninstall          Remove autorun registration.
+
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <tlhelp32.h>
+
+#include "PathValidation.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr wchar_t kDllFileName[] = L"CopySAB.dll";
+constexpr wchar_t kExplorerName[] = L"explorer.exe";
+constexpr wchar_t kRunKeyPath[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+constexpr wchar_t kRunValueName[] = L"CopySAB";
+
+class Handle {
+public:
+    Handle() = default;
+    explicit Handle(HANDLE h) : m_handle(h) {}
+    ~Handle() { Reset(); }
+
+    Handle(const Handle&) = delete;
+    Handle& operator=(const Handle&) = delete;
+
+    Handle(Handle&& other) noexcept : m_handle(other.m_handle) { other.m_handle = nullptr; }
+    Handle& operator=(Handle&& other) noexcept {
+        if (this != &other) {
+            Reset();
+            m_handle = other.m_handle;
+            other.m_handle = nullptr;
+        }
+        return *this;
+    }
+
+    void Reset(HANDLE h = nullptr) {
+        if (m_handle != nullptr && m_handle != INVALID_HANDLE_VALUE) {
+            CloseHandle(m_handle);
+        }
+        m_handle = h;
+    }
+
+    HANDLE Get() const { return m_handle; }
+    explicit operator bool() const { return m_handle != nullptr && m_handle != INVALID_HANDLE_VALUE; }
+
+private:
+    HANDLE m_handle = nullptr;
+};
+
+std::wstring DefaultDllPath() {
+    wchar_t exePath[MAX_PATH] = {};
+    const DWORD len = GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+    if (len == 0 || len == MAX_PATH) {
+        return kDllFileName;
+    }
+    std::wstring path(exePath);
+    const size_t slash = path.find_last_of(L"\\/");
+    if (slash != std::wstring::npos) {
+        path.erase(slash + 1);
+    }
+    return path + kDllFileName;
+}
+
+DWORD FindProcessId(const wchar_t* exeName) {
+    const Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
+    if (!snapshot) {
+        return 0;
+    }
+
+    PROCESSENTRY32W entry = {};
+    entry.dwSize = sizeof(entry);
+    if (!Process32FirstW(snapshot.Get(), &entry)) {
+        return 0;
+    }
+    do {
+        if (_wcsicmp(entry.szExeFile, exeName) == 0) {
+            return entry.th32ProcessID;
+        }
+    } while (Process32NextW(snapshot.Get(), &entry));
+    return 0;
+}
+
+uintptr_t FindModuleBase(DWORD pid, const wchar_t* moduleName) {
+    const Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid));
+    if (!snapshot) {
+        return 0;
+    }
+
+    MODULEENTRY32W entry = {};
+    entry.dwSize = sizeof(entry);
+    if (!Module32FirstW(snapshot.Get(), &entry)) {
+        return 0;
+    }
+    do {
+        if (_wcsicmp(entry.szModule, moduleName) == 0) {
+            return reinterpret_cast<uintptr_t>(entry.modBaseAddr);
+        }
+    } while (Module32NextW(snapshot.Get(), &entry));
+    return 0;
+}
+
+// RVA of an exported function, resolved by mapping the DLL as a data file.
+uintptr_t GetExportRva(const std::wstring& dllPath, const char* exportName) {
+    HMODULE mapping = LoadLibraryExW(dllPath.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
+    if (mapping == nullptr) {
+        return 0;
+    }
+    const FARPROC proc = GetProcAddress(mapping, exportName);
+    uintptr_t rva = 0;
+    if (proc != nullptr) {
+        rva = reinterpret_cast<uintptr_t>(proc) - reinterpret_cast<uintptr_t>(mapping);
+    }
+    FreeLibrary(mapping);
+    return rva;
+}
+
+DWORD RunRemoteThread(HANDLE process, uintptr_t address, void* param) {
+    if (address == 0) {
+        return ERROR_INVALID_ADDRESS;
+    }
+    const Handle thread(CreateRemoteThread(
+        process, nullptr, 0,
+        reinterpret_cast<LPTHREAD_START_ROUTINE>(address), param, 0, nullptr));
+    if (!thread) {
+        return GetLastError();
+    }
+
+    constexpr DWORD kRemoteThreadTimeoutMs = 30000;
+    const DWORD waitResult = WaitForSingleObject(thread.Get(), kRemoteThreadTimeoutMs);
+    if (waitResult != WAIT_OBJECT_0) {
+        return ERROR_TIMEOUT;
+    }
+
+    DWORD exitCode = 0;
+    if (!GetExitCodeThread(thread.Get(), &exitCode)) {
+        return GetLastError();
+    }
+    return exitCode;
+}
+
+DWORD InjectLibrary(HANDLE process, const std::wstring& dllPath) {
+    if (dllPath.size() >= MAX_PATH) {
+        return ERROR_BUFFER_OVERFLOW;
+    }
+
+    constexpr size_t kMaxBytes = (MAX_PATH + 1) * sizeof(wchar_t);
+    const size_t bytes = (dllPath.size() + 1) * sizeof(wchar_t);
+    if (bytes == 0 || bytes > kMaxBytes) {
+        return ERROR_BUFFER_OVERFLOW;
+    }
+
+    LPVOID remotePath = VirtualAllocEx(process, nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (remotePath == nullptr) {
+        return GetLastError();
+    }
+
+    DWORD result = ERROR_SUCCESS;
+    SIZE_T bytesWritten = 0;
+    if (!WriteProcessMemory(process, remotePath, dllPath.c_str(), bytes, &bytesWritten) ||
+        bytesWritten != bytes) {
+        result = GetLastError();
+    } else {
+        const uintptr_t loadLibrary =
+            reinterpret_cast<uintptr_t>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW"));
+        const DWORD threadExit = RunRemoteThread(process, loadLibrary, remotePath);
+        if (threadExit == 0) {
+            result = ERROR_MOD_NOT_FOUND; // LoadLibraryW returned NULL remotely.
+        }
+    }
+
+    VirtualFreeEx(process, remotePath, 0, MEM_RELEASE);
+    return result;
+}
+
+Handle OpenExplorer(DWORD* outPid) {
+    const DWORD pid = FindProcessId(kExplorerName);
+    if (pid == 0) {
+        fwprintf(stderr, L"explorer.exe not found\n");
+        return Handle();
+    }
+    Handle process(OpenProcess(
+        PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE |
+            PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, pid));
+    if (!process) {
+        fwprintf(stderr, L"OpenProcess(%lu) failed: %lu\n", pid, GetLastError());
+        return Handle();
+    }
+    if (outPid != nullptr) {
+        *outPid = pid;
+    }
+    return process;
+}
+
+struct RunCommandArgs {
+    std::wstring dllPath;
+    bool allowAnyPath = false;
+};
+
+RunCommandArgs ParseRunArgs(int argc, wchar_t* argv[], int commandIndex) {
+    RunCommandArgs args;
+    args.dllPath = DefaultDllPath();
+    bool pathSet = false;
+    for (int i = commandIndex + 1; i < argc; ++i) {
+        if (std::wcscmp(argv[i], L"--allow-any-path") == 0) {
+            args.allowAnyPath = true;
+        } else if (!pathSet) {
+            args.dllPath = argv[i];
+            pathSet = true;
+        }
+    }
+    return args;
+}
+
+int CmdRun(const std::wstring& dllPath, bool allowAnyPath) {
+    if (!allowAnyPath) {
+        const std::vector<std::wstring> trustedDirs = copysab::GetTrustedDllDirectories();
+        if (!copysab::IsTrustedDllPath(dllPath, trustedDirs)) {
+            fwprintf(stderr,
+                     L"DLL path is not in a trusted location. Use --allow-any-path only for debugging.\n");
+            return 1;
+        }
+    } else {
+        fwprintf(stderr, L"Warning: --allow-any-path disables DLL path validation\n");
+    }
+
+    DWORD pid = 0;
+    Handle process = OpenExplorer(&pid);
+    if (!process) {
+        return 1;
+    }
+
+    if (FindModuleBase(pid, kDllFileName) != 0) {
+        fwprintf(stderr, L"CopySAB.dll is already loaded in explorer.exe\n");
+        return 1;
+    }
+
+    DWORD error = InjectLibrary(process.Get(), dllPath);
+    if (error != ERROR_SUCCESS) {
+        fwprintf(stderr, L"injection failed: %lu\n", error);
+        return 1;
+    }
+
+    const uintptr_t base = FindModuleBase(pid, kDllFileName);
+    const uintptr_t startHookRva = GetExportRva(dllPath, "StartHook");
+    if (base == 0 || startHookRva == 0) {
+        fwprintf(stderr, L"failed to resolve StartHook (base=%p rva=%p)\n",
+                 reinterpret_cast<void*>(base), reinterpret_cast<void*>(startHookRva));
+        return 1;
+    }
+
+    error = RunRemoteThread(process.Get(), base + startHookRva, nullptr);
+    wprintf(L"CopySAB started in explorer.exe (pid %lu), StartHook exit=%lu\n", pid, error);
+    return error == ERROR_SUCCESS ? 0 : 1;
+}
+
+int CmdStop(const std::wstring& dllPath) {
+    DWORD pid = 0;
+    Handle process = OpenExplorer(&pid);
+    if (!process) {
+        return 1;
+    }
+
+    const uintptr_t base = FindModuleBase(pid, kDllFileName);
+    if (base == 0) {
+        fwprintf(stderr, L"CopySAB.dll is not loaded in explorer.exe\n");
+        return 1;
+    }
+
+    const uintptr_t stopHookRva = GetExportRva(dllPath, "StopHook");
+    if (stopHookRva == 0) {
+        fwprintf(stderr, L"StopHook export not found; refusing unsafe unload\n");
+        return 1;
+    }
+
+    const DWORD stopResult = RunRemoteThread(process.Get(), base + stopHookRva, nullptr);
+    if (stopResult != ERROR_SUCCESS) {
+        fwprintf(stderr,
+                 L"StopHook failed in explorer.exe (pid %lu) with code %lu; DLL was NOT unloaded\n",
+                 pid, stopResult);
+        return 1;
+    }
+
+    const uintptr_t freeLibrary =
+        reinterpret_cast<uintptr_t>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "FreeLibrary"));
+    const DWORD freeResult = RunRemoteThread(process.Get(), freeLibrary, reinterpret_cast<void*>(base));
+    if (freeResult == 0) {
+        fwprintf(stderr,
+                 L"FreeLibrary failed in explorer.exe (pid %lu); DLL may still be loaded\n",
+                 pid);
+        return 1;
+    }
+    if (freeResult != 1) {
+        fwprintf(stderr,
+                 L"FreeLibrary returned unexpected code %lu in explorer.exe (pid %lu)\n",
+                 freeResult, pid);
+        return 1;
+    }
+
+    wprintf(L"CopySAB stopped in explorer.exe (pid %lu)\n", pid);
+    return 0;
+}
+
+int CmdStatus() {
+    const DWORD pid = FindProcessId(kExplorerName);
+    if (pid == 0) {
+        fwprintf(stderr, L"explorer.exe not found\n");
+        return 1;
+    }
+    const uintptr_t base = FindModuleBase(pid, kDllFileName);
+    wprintf(L"explorer.exe pid=%lu, CopySAB.dll %s\n", pid, base != 0 ? L"LOADED" : L"not loaded");
+    return base != 0 ? 0 : 2;
+}
+
+int CmdInstall(const std::wstring& dllPath) {
+    wchar_t exePath[MAX_PATH] = {};
+    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH) == 0) {
+        fwprintf(stderr, L"GetModuleFileNameW failed: %lu\n", GetLastError());
+        return 1;
+    }
+
+    std::wstring command = L"\"";
+    command += exePath;
+    command += L"\" run \"";
+    command += dllPath;
+    command += L"\"";
+
+    HKEY key = nullptr;
+    LSTATUS status = RegCreateKeyExW(HKEY_CURRENT_USER, kRunKeyPath, 0, nullptr, 0,
+                                     KEY_SET_VALUE, nullptr, &key, nullptr);
+    if (status != ERROR_SUCCESS) {
+        fwprintf(stderr, L"RegCreateKeyExW failed: %ld\n", status);
+        return 1;
+    }
+    status = RegSetValueExW(key, kRunValueName, 0, REG_SZ,
+                            reinterpret_cast<const BYTE*>(command.c_str()),
+                            static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+    RegCloseKey(key);
+    if (status != ERROR_SUCCESS) {
+        fwprintf(stderr, L"RegSetValueExW failed: %ld\n", status);
+        return 1;
+    }
+    wprintf(L"autorun registered: %s\n", command.c_str());
+    return 0;
+}
+
+int CmdUninstall() {
+    HKEY key = nullptr;
+    LSTATUS status = RegOpenKeyExW(HKEY_CURRENT_USER, kRunKeyPath, 0, KEY_SET_VALUE, &key);
+    if (status == ERROR_FILE_NOT_FOUND) {
+        wprintf(L"autorun not registered\n");
+        return 0;
+    }
+    if (status != ERROR_SUCCESS) {
+        fwprintf(stderr, L"RegOpenKeyExW failed: %ld\n", status);
+        return 1;
+    }
+    status = RegDeleteValueW(key, kRunValueName);
+    RegCloseKey(key);
+    if (status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND) {
+        wprintf(L"autorun removed\n");
+        return 0;
+    }
+    fwprintf(stderr, L"RegDeleteValueW failed: %ld\n", status);
+    return 1;
+}
+
+void PrintUsage() {
+    wprintf(L"copysab-loader <command> [dllPath]\n"
+            L"  run [dllPath]      inject CopySAB.dll into explorer.exe and start\n"
+            L"  stop [dllPath]     stop and unload CopySAB.dll\n"
+            L"  status             check whether CopySAB.dll is loaded\n"
+            L"  install [dllPath]  register autorun via HKCU Run key\n"
+            L"  uninstall          remove autorun registration\n");
+}
+
+} // namespace
+
+int wmain(int argc, wchar_t* argv[]) {
+    if (argc < 2) {
+        PrintUsage();
+        return 1;
+    }
+
+    const std::wstring command = argv[1];
+    const std::wstring dllPath = argc >= 3 ? argv[2] : DefaultDllPath();
+
+    if (command == L"run") {
+        const RunCommandArgs args = ParseRunArgs(argc, argv, 1);
+        return CmdRun(args.dllPath, args.allowAnyPath);
+    }
+    if (command == L"stop") {
+        return CmdStop(dllPath);
+    }
+    if (command == L"status") {
+        return CmdStatus();
+    }
+    if (command == L"install") {
+        return CmdInstall(dllPath);
+    }
+    if (command == L"uninstall") {
+        return CmdUninstall();
+    }
+
+    PrintUsage();
+    return 1;
+}

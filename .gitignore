@@ -1,0 +1,67 @@
+# ECC plugin (installed locally, not part of the project)
+.kimi-code/
+
+# Build outputs
+build/
+out/
+out/
+x64/
+Win32/
+Debug/
+Release/
+RelWithDebInfo/
+MinSizeRel/
+
+# Visual Studio / MSBuild
+.vs/
+*.user
+*.userosscache
+*.suo
+*.sln.cache
+*.ilk
+*.iobj
+*.ipdb
+
+# PDBs except symbol-cache (keep shipped symbol cache)
+*.pdb
+!symbols/**/*.pdb
+!symcache/**/*.pdb
+
+# Binaries
+*.exe
+*.dll
+*.lib
+*.obj
+*.manifest
+*.exp
+
+# Code coverage / test outputs
+Testing/
+coverage/
+*.gcov
+*.gcda
+*.gcno
+
+# Temporary files
+*.tmp
+*.log
+*.cache
+
+# IDE
+.idea/
+.vscode/
+*.code-workspace
+
+# Packaging
+installer/*.msi
+installer/*.wixpdb
+installer/publish/
+updater/*.update
+
+# .NET
+[Bb]in/
+[Oo]bj/
+
+# OS
+.DS_Store
+Thumbs.db

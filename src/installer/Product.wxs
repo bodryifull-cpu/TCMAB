@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!--
+    CopySAB MSI (WiX v4)
+    Platform: x64
+    InstallScope: perMachine (ProgramFiles64Folder)
+    Auto-start: per-user Active Setup -> runs copysab-loader.exe install at first logon
+  -->
+  <?define UpgradeCode = "0FC09149-EC64-4ECB-A42E-5EA2315B7CF8" ?>
+  <?define ActiveSetupGuid = "6FF1722E-F027-4E57-BDCA-8E514F07C0D1" ?>
+
+  <Package Name="CopySAB"
+           Manufacturer="CopySAB"
+           Version="0.1.0"
+           Language="1033"
+           UpgradeCode="$(var.UpgradeCode)"
+           Scope="perMachine">
+
+    <MajorUpgrade AllowSameVersionUpgrades="no"
+                  Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of CopySAB is already installed." />
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="CopySAB" />
+    </StandardDirectory>
+
+    <Feature Id="ProductFeature" Title="CopySAB" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <!-- Core DLL injected into explorer.exe -->
+      <Component Id="CopySAB.dll" Guid="*">
+        <File Id="CopySAB.dll"
+              Source="$(var.ArtifactsDir)\src\core\Release\CopySAB.dll"
+              KeyPath="yes" />
+      </Component>
+
+      <!-- CLI loader/manager -->
+      <Component Id="copysab_loader.exe" Guid="*">
+        <File Id="copysab_loader.exe"
+              Source="$(var.ArtifactsDir)\src\loader\Release\copysab-loader.exe"
+              KeyPath="yes" />
+      </Component>
+
+      <!-- Documentation -->
+      <Component Id="README.md" Guid="*">
+        <File Id="README.md"
+              Source="$(var.DocsDir)\README.md"
+              KeyPath="yes" />
+      </Component>
+
+      <Component Id="LICENSE" Guid="*">
+        <File Id="LICENSE"
+              Source="$(var.DocsDir)\LICENSE"
+              KeyPath="yes" />
+      </Component>
+
+      <!--
+        Optional WPF settings GUI.
+        It is compiled into the package only when the source file exists.
+        Build script sets IncludeSettings=1 and passes SettingsDir.
+      -->
+      <?ifdef IncludeSettings ?>
+      <Component Id="CopySAB.Settings.exe" Guid="*">
+        <File Id="CopySAB.Settings.exe"
+              Source="$(var.SettingsDir)\CopySAB.Settings.exe"
+              KeyPath="yes" />
+      </Component>
+      <?endif?>
+
+      <!--
+        Active Setup: Windows executes the StubPath under each user's account
+        at their next logon. This makes copysab-loader.exe install write the
+        HKCU Run key for the *correct* user, avoiding the SYSTEM/HKCU trap of
+        a deferred CustomAction with Impersonate="no".
+      -->
+      <Component Id="CopySAB.ActiveSetup" Guid="*" Bitness="always64">
+        <RegistryKey Root="HKLM"
+                     Key="SOFTWARE\Microsoft\Active Setup\Installed Components\$(var.ActiveSetupGuid)">
+          <RegistryValue Name="StubPath"
+                         Value="&quot;[INSTALLFOLDER]copysab-loader.exe&quot; install"
+                         Type="string"
+                         KeyPath="yes" />
+          <RegistryValue Name="Version"
+                         Value="0.1.0"
+                         Type="string" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <!--
+      Uninstall helper: stop the currently running CopySAB and remove the
+      per-user autorun registration for the user executing the uninstall.
+      Scheduled before RemoveFiles so copysab-loader.exe is still on disk.
+      Running as an immediate action uses the installing user's token, so
+      loader.exe can clean up HKCU\...\Run for *that* user.
+    -->
+    <CustomAction Id="CopySAB_Stop"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[INSTALLFOLDER]copysab-loader.exe&quot; stop"
+                  Execute="immediate"
+                  Return="ignore" />
+
+    <CustomAction Id="CopySAB_Uninstall"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[INSTALLFOLDER]copysab-loader.exe&quot; uninstall"
+                  Execute="immediate"
+                  Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="CopySAB_Stop" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot;" />
+      <Custom Action="CopySAB_Uninstall" After="CopySAB_Stop" Condition="REMOVE=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

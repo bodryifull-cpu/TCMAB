@@ -104,28 +104,36 @@ bool Watchdog::RestartExplorer() {
         restartHistory_.push_back(now);
     }
 
-    wchar_t systemRoot[MAX_PATH]{};
-    GetEnvironmentVariableW(L"SystemRoot", systemRoot, static_cast<DWORD>(std::size(systemRoot)));
-
-    std::wstring explorerPath = systemRoot[0] != L'\0' ? std::wstring(systemRoot) : std::wstring(L"C:\\Windows");
-    if (!explorerPath.empty() && explorerPath.back() != L'\\') {
-        explorerPath += L'\\';
-    }
-    explorerPath += L"explorer.exe";
+    // We live inside explorer.exe and cannot terminate ourselves. Spawn a
+    // detached helper that kills explorer, waits, and starts it again.
+    std::wstring command =
+        L"/c taskkill /f /im explorer.exe & timeout /t 2 /nobreak >nul & start \"\" explorer.exe";
 
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
     PROCESS_INFORMATION pi = {};
 
-    const BOOL ok = CreateProcessW(explorerPath.c_str(), nullptr, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi);
+    wchar_t cmdPath[MAX_PATH] = {};
+    const UINT cmdLen = GetSystemDirectoryW(cmdPath, static_cast<UINT>(std::size(cmdPath)));
+    if (cmdLen == 0) {
+        Logger::Error(L"Failed to restart explorer.exe: GetSystemDirectoryW error {}", GetLastError());
+        return false;
+    }
+    std::wstring cmdExe = std::wstring(cmdPath) + L"\\cmd.exe";
+
+    std::wstring mutableCommand = command;
+    const BOOL ok = CreateProcessW(cmdExe.c_str(), mutableCommand.data(), nullptr, nullptr, FALSE,
+                                   CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &si, &pi);
     if (ok) {
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
-        Logger::Info(L"explorer.exe restarted");
+        Logger::Info(L"explorer.exe restart helper spawned");
         return true;
     }
 
-    Logger::Error(L"Failed to restart explorer.exe");
+    Logger::Error(L"Failed to restart explorer.exe: CreateProcessW error {}", GetLastError());
     return false;
 }
 

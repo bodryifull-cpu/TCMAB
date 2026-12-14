@@ -69,6 +69,9 @@ void ShutdownExplorerModule(HookEngine& hookEngine) {
     RemoveClassicContextMenuHooks(hookEngine);
     RemoveClassicRibbonHooks(hookEngine);
     hookEngine.RemoveAll();
+    // Revert the registry-based classic context menu so the stock Windows 11
+    // menu comes back after the module stops (restart required to take effect).
+    DisableClassicContextMenuViaRegistry();
     g_initialized = false;
 }
 

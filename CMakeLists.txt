@@ -19,6 +19,9 @@ option(COPYSAB_BUILD_TESTS "Build CopySAB unit tests" ON)
 
 if(MSVC)
     set(COPYSAB_WARNING_FLAGS /W4 /WX)
+    # Static CRT: the DLL must not depend on whatever MSVCP140 happens to
+    # resolve inside explorer.exe (e.g. an outdated Office VFS copy).
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
 include(FetchContent)
@@ -50,7 +53,6 @@ if(COPYSAB_BUILD_TESTS)
         GIT_TAG        v1.15.2
     )
 
-    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(googletest)
 
     enable_testing()

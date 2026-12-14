@@ -28,7 +28,9 @@ std::future<bool> g_initFuture;
 std::atomic<bool> g_started{false};
 std::atomic<HookState> g_state{HookState::Idle};
 
-constexpr DWORD kStartTimeoutMs = 10000;
+// Symbol resolution may download PDBs from the Microsoft Symbol Server on
+// first run, which easily exceeds 10 seconds on a cold cache.
+constexpr DWORD kStartTimeoutMs = 60000;
 constexpr DWORD kStopTimeoutMs = 10000;
 
 void SetHookState(HookState state) {

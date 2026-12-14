@@ -19,7 +19,7 @@ namespace copysab {
 
 namespace {
 
-constexpr wchar_t kPipeName[] = L"\\.\\pipe\\CopySAB_v1";
+constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\CopySAB_v1";
 
 std::string WideToUtf8(const std::wstring& wide) {
     if (wide.empty()) {

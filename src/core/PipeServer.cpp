@@ -138,6 +138,7 @@ bool PipeServer::Start(const std::wstring& pipeName, PipeHandler handler) {
             SDDL_REVISION_1,
             &sd,
             nullptr)) {
+        Logger::Error(L"PipeServer: SDDL conversion failed, error {}", GetLastError());
         return false;
     }
 
@@ -158,11 +159,14 @@ bool PipeServer::Start(const std::wstring& pipeName, PipeHandler handler) {
     LocalFree(sd);
 
     if (pipe_ == INVALID_HANDLE_VALUE) {
+        Logger::Error(L"PipeServer: CreateNamedPipeW failed, error {}, name='{}' (len {})",
+                      GetLastError(), pipeName_, pipeName_.size());
         return false;
     }
 
     stopEvent_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (stopEvent_ == INVALID_HANDLE_VALUE) {
+        Logger::Error(L"PipeServer: CreateEventW failed, error {}", GetLastError());
         CloseHandle(pipe_);
         pipe_ = INVALID_HANDLE_VALUE;
         return false;
@@ -291,6 +295,7 @@ bool PipeServer::ServeClient() {
 
     const std::string requestUtf8(payload.begin(), payload.end());
     const std::wstring request = Utf8ToWide(requestUtf8);
+    Logger::Info(L"PipeServer: request received ({} bytes)", payload.size());
 
     std::wstring response;
     if (handler_) {
@@ -303,6 +308,7 @@ bool PipeServer::ServeClient() {
         response = L"{\"id\":\"\",\"type\":\"Response\",\"success\":true,\"error\":null,\"payload\":{}}";
     }
 
+    Logger::Info(L"PipeServer: handler returned, responding");
     const std::string responseUtf8 = WideToUtf8(response);
     if (responseUtf8.size() > kMaxPipeFrameSize) {
         Logger::Error(L"Pipe response exceeds maximum frame size");
@@ -316,7 +322,15 @@ bool PipeServer::ServeClient() {
     out[3] = static_cast<uint8_t>(responseUtf8.size() >> 24);
     std::memcpy(out.data() + 4, responseUtf8.data(), responseUtf8.size());
 
-    return WriteAll(out);
+    const bool written = WriteAll(out);
+    Logger::Info(L"PipeServer: WriteAll {} ({} bytes)", written ? L"completed" : L"FAILED", out.size());
+    if (written) {
+        // Overlapped write completes when data hits the pipe buffer, not when
+        // the client reads it. Without this flush, DisconnectNamedPipe would
+        // discard the unread response.
+        FlushFileBuffers(pipe_);
+    }
+    return written;
 }
 
 void PipeServer::WorkerThread() {

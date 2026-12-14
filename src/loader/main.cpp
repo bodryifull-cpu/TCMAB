@@ -11,11 +11,13 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <tlhelp32.h>
+#include <dbghelp.h>
 
 #include "PathValidation.h"
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -111,18 +113,48 @@ uintptr_t FindModuleBase(DWORD pid, const wchar_t* moduleName) {
     return 0;
 }
 
-// RVA of an exported function, resolved by mapping the DLL as a data file.
+// RVA of an exported function, resolved by parsing the PE export table.
+// GetProcAddress does not work on LOAD_LIBRARY_AS_DATAFILE mappings, so
+// walk the export directory manually via dbghelp RVA translation.
 uintptr_t GetExportRva(const std::wstring& dllPath, const char* exportName) {
-    HMODULE mapping = LoadLibraryExW(dllPath.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
-    if (mapping == nullptr) {
+    const Handle file(CreateFileW(dllPath.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!file) {
         return 0;
     }
-    const FARPROC proc = GetProcAddress(mapping, exportName);
-    uintptr_t rva = 0;
-    if (proc != nullptr) {
-        rva = reinterpret_cast<uintptr_t>(proc) - reinterpret_cast<uintptr_t>(mapping);
+    const Handle mapping(CreateFileMappingW(file.Get(), nullptr, PAGE_READONLY, 0, 0, nullptr));
+    if (!mapping) {
+        return 0;
     }
-    FreeLibrary(mapping);
+    void* base = MapViewOfFile(mapping.Get(), FILE_MAP_READ, 0, 0, 0);
+    if (base == nullptr) {
+        return 0;
+    }
+
+    uintptr_t rva = 0;
+    PIMAGE_NT_HEADERS nt = ImageNtHeader(base);
+    if (nt != nullptr) {
+        const DWORD exportRva =
+            nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
+        auto* exports = static_cast<PIMAGE_EXPORT_DIRECTORY>(
+            ImageRvaToVa(nt, base, exportRva, nullptr));
+        if (exports != nullptr) {
+            auto* names = static_cast<DWORD*>(ImageRvaToVa(nt, base, exports->AddressOfNames, nullptr));
+            auto* ordinals = static_cast<WORD*>(ImageRvaToVa(nt, base, exports->AddressOfNameOrdinals, nullptr));
+            auto* functions = static_cast<DWORD*>(ImageRvaToVa(nt, base, exports->AddressOfFunctions, nullptr));
+            if (names != nullptr && ordinals != nullptr && functions != nullptr) {
+                for (DWORD i = 0; i < exports->NumberOfNames; ++i) {
+                    const char* name = static_cast<const char*>(ImageRvaToVa(nt, base, names[i], nullptr));
+                    if (name != nullptr && strcmp(name, exportName) == 0) {
+                        rva = functions[ordinals[i]];
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    UnmapViewOfFile(base);
     return rva;
 }
 

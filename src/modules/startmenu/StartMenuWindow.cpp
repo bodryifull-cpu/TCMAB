@@ -118,8 +118,8 @@ bool StartMenuWindow::Start() {
     LoadItems();
     BuildSearchIndex();
 
-    HANDLE readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (readyEvent == nullptr) {
+    m_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (m_readyEvent == nullptr) {
         Logger::Error(L"StartMenuWindow::Start: failed to create ready event: {}", GetLastError());
         m_started.store(false);
         return false;
@@ -129,8 +129,9 @@ bool StartMenuWindow::Start() {
     m_windowThread = std::thread(&StartMenuWindow::RunWindowThread, this);
     m_windowThreadId = GetThreadId(m_windowThread.native_handle());
 
-    const DWORD waitResult = WaitForSingleObject(readyEvent, 5000);
-    CloseHandle(readyEvent);
+    const DWORD waitResult = WaitForSingleObject(m_readyEvent, 5000);
+    CloseHandle(m_readyEvent);
+    m_readyEvent = nullptr;
 
     if (waitResult != WAIT_OBJECT_0 || m_hwnd == nullptr) {
         Logger::Error(L"StartMenuWindow::Start: window thread did not become ready");
@@ -198,6 +199,9 @@ void StartMenuWindow::RunWindowThread() {
     const HINSTANCE instance = wc.hInstance;
     if (RegisterClassExW(&wc) == 0) {
         Logger::Error(L"StartMenuWindow: RegisterClassExW failed: {}", GetLastError());
+        if (m_readyEvent != nullptr) {
+            SetEvent(m_readyEvent);
+        }
         return;
     }
 
@@ -215,10 +219,16 @@ void StartMenuWindow::RunWindowThread() {
     if (m_hwnd == nullptr) {
         Logger::Error(L"StartMenuWindow: CreateWindowExW failed: {}", GetLastError());
         UnregisterClassW(kWindowClassName, instance);
+        if (m_readyEvent != nullptr) {
+            SetEvent(m_readyEvent);
+        }
         return;
     }
 
     m_dpi = GetWindowDpi(m_hwnd);
+    if (m_readyEvent != nullptr) {
+        SetEvent(m_readyEvent);
+    }
 
     MSG msg{};
     while (!m_stopRequested.load()) {

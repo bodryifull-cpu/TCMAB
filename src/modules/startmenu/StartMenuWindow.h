@@ -72,6 +72,7 @@ private:
     std::thread m_windowThread;
     DWORD m_windowThreadId = 0;
     HWND m_hwnd = nullptr;
+    HANDLE m_readyEvent = nullptr;
 
     std::mutex m_itemsMutex;
     std::vector<StartMenuItem> m_pinnedItems;

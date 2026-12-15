@@ -11,7 +11,7 @@
 
   <Package Name="TCMAB"
            Manufacturer="TCMAB"
-           Version="0.1.0"
+           Version="0.1.1"
            Language="1033"
            UpgradeCode="$(var.UpgradeCode)"
            Scope="perMachine">
@@ -78,6 +78,20 @@
               Source="$(var.SettingsDir)\TCMAB.Settings.exe"
               KeyPath="yes" />
       </Component>
+      <!-- Framework-dependent WPF app: the .exe is just a host, it needs
+           the managed assembly and runtime config next to it. -->
+      <Component Id="TCMAB.Settings.dll" Guid="*">
+        <File Id="TCMAB.Settings.dll"
+              Source="$(var.SettingsDir)\TCMAB.Settings.dll" />
+      </Component>
+      <Component Id="TCMAB.Settings.deps.json" Guid="*">
+        <File Id="TCMAB.Settings.deps.json"
+              Source="$(var.SettingsDir)\TCMAB.Settings.deps.json" />
+      </Component>
+      <Component Id="TCMAB.Settings.runtimeconfig.json" Guid="*">
+        <File Id="TCMAB.Settings.runtimeconfig.json"
+              Source="$(var.SettingsDir)\TCMAB.Settings.runtimeconfig.json" />
+      </Component>
       <?endif?>
 
       <!--
@@ -94,7 +108,7 @@
                          Type="string"
                          KeyPath="yes" />
           <RegistryValue Name="Version"
-                         Value="0.1.0"
+                         Value="0.1.1"
                          Type="string" />
         </RegistryKey>
       </Component>

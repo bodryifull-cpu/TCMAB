@@ -46,7 +46,7 @@ build.cmd
 
 Если `TCMAB.Settings.exe` (WPF GUI) найден по пути `src/settings/TCMAB.Settings/bin/Release/net8.0-windows/TCMAB.Settings.exe`, он включается в пакет автоматически. Если GUI ещё не собран — компонент пропускается, об этом выводится предупреждение.
 
-Результат: `src/installer/publish/TCMAB-0.1.0-x64.msi`.
+Результат: `src/installer/publish/TCMAB-0.1.1-x64.msi`.
 
 ## Что устанавливается
 
@@ -68,19 +68,19 @@ build.cmd
 ### Тихая установка
 
 ```cmd
-msiexec /i src\installer\publish\TCMAB-0.1.0-x64.msi /qn /l*v C:\Temp\TCMAB_install.log
+msiexec /i src\installer\publish\TCMAB-0.1.1-x64.msi /qn /l*v C:\Temp\TCMAB_install.log
 ```
 
 ### Установка с интерфейсом
 
 ```cmd
-msiexec /i src\installer\publish\TCMAB-0.1.0-x64.msi /l*v C:\Temp\TCMAB_install.log
+msiexec /i src\installer\publish\TCMAB-0.1.1-x64.msi /l*v C:\Temp\TCMAB_install.log
 ```
 
 ### Удаление по файлу MSI
 
 ```cmd
-msiexec /x src\installer\publish\TCMAB-0.1.0-x64.msi /qn /l*v C:\Temp\TCMAB_uninstall.log
+msiexec /x src\installer\publish\TCMAB-0.1.1-x64.msi /qn /l*v C:\Temp\TCMAB_uninstall.log
 ```
 
 ### Удаление по UpgradeCode
@@ -113,7 +113,7 @@ msiexec /x {0FC09149-EC64-4ECB-A42E-5EA2315B7CF8} /qn /l*v C:\Temp\TCMAB_uninsta
 |----------|----------|
 | Название | TCMAB |
 | Производитель | TCMAB |
-| Версия | 0.1.0 |
+| Версия | 0.1.1 |
 | Платформа | x64 |
 | InstallScope | perMachine |
 | UpgradeCode | `{0FC09149-EC64-4ECB-A42E-5EA2315B7CF8}` |
@@ -124,7 +124,7 @@ msiexec /x {0FC09149-EC64-4ECB-A42E-5EA2315B7CF8} /qn /l*v C:\Temp\TCMAB_uninsta
 `wix build` выполняет встроенные ICE-валидации автоматически. Для дополнительной проверки готового MSI можно запустить:
 
 ```powershell
-wix msi validate src\installer\publish\TCMAB-0.1.0-x64.msi
+wix msi validate src\installer\publish\TCMAB-0.1.1-x64.msi
 ```
 
 (требуется установленный WiX v4).

@@ -8,7 +8,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -24,7 +24,7 @@ std::wstring GetProgramDataPath() {
     if (len == 0 || len >= std::size(buffer)) {
         return {};
     }
-    return std::wstring(buffer) + L"\\CopySAB";
+    return std::wstring(buffer) + L"\\TCMAB";
 }
 
 std::wstring GetTempConfigPath() {
@@ -33,7 +33,7 @@ std::wstring GetTempConfigPath() {
     if (len == 0 || len >= std::size(buffer)) {
         len = GetTempPathW(static_cast<DWORD>(std::size(buffer)), buffer);
         if (len == 0 || len >= std::size(buffer)) {
-            return L".\\CopySAB";
+            return L".\\TCMAB";
         }
     }
 
@@ -41,7 +41,7 @@ std::wstring GetTempConfigPath() {
     if (!path.empty() && path.back() != L'\\' && path.back() != L'/') {
         path += L'\\';
     }
-    return path + L"CopySAB";
+    return path + L"TCMAB";
 }
 
 std::string ReadFileUtf8(const std::wstring& path) {
@@ -240,4 +240,4 @@ bool ConfigManager::EnsureDirectory(const std::wstring& filePath) const {
     return !ec;
 }
 
-} // namespace copysab
+} // namespace tcmab

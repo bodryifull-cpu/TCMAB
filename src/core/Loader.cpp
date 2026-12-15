@@ -12,11 +12,11 @@
 #include <optional>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
-constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\CopySAB_v1";
+constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\TCMAB_v1";
 
 std::string WideToUtf8(const std::wstring& wide) {
     if (wide.empty()) {
@@ -240,7 +240,7 @@ bool Loader::Run() {
     startTime_ = std::chrono::steady_clock::now();
 
     Logger::Init();
-    Logger::Info(L"CopySAB loader starting");
+    Logger::Info(L"TCMAB loader starting");
 
     if (!pipeServer_.Start(kPipeName, [this](const std::wstring& req, std::wstring& resp) {
             OnPipeMessage(req, resp);
@@ -267,7 +267,7 @@ bool Loader::Run() {
     }
 
     started_ = true;
-    Logger::Info(L"CopySAB loader started");
+    Logger::Info(L"TCMAB loader started");
     return true;
 }
 
@@ -277,7 +277,7 @@ void Loader::Stop() {
     }
     running_ = false;
 
-    Logger::Info(L"CopySAB loader stopping");
+    Logger::Info(L"TCMAB loader stopping");
     RemoveModules();
     watchdog_.Stop();
     pipeServer_.Stop();
@@ -457,7 +457,7 @@ std::string Loader::BuildStatusPayload() const {
     }
 
     std::string payload = "{";
-    payload += "\"coreVersion\":\"" + std::string(kCopySABVersion) + "\",";
+    payload += "\"coreVersion\":\"" + std::string(kTCMABVersion) + "\",";
     payload += "\"windowsBuild\":\"" + EscapeString(GetWindowsBuildString()) + "\",";
     payload += "\"uptimeSeconds\":" + std::to_string(uptimeSeconds) + ",";
     payload += "\"watchdogRestarts\":" + std::to_string(watchdog_.GetRestartCount()) + ",";
@@ -488,4 +488,4 @@ std::string Loader::BuildErrorResponse(
            "\",\"success\":false,\"error\":" + error + ",\"payload\":{}}";
 }
 
-} // namespace copysab
+} // namespace tcmab

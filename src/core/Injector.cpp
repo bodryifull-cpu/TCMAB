@@ -6,7 +6,7 @@
 #include <cstring>
 #include <filesystem>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -151,4 +151,4 @@ bool Injector::InjectIntoExplorer(const std::wstring& dllPath) {
     return InjectIntoProcess(pid, dllPath);
 }
 
-} // namespace copysab
+} // namespace tcmab

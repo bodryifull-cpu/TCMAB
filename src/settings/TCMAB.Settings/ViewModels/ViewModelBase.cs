@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace CopySAB.Settings.ViewModels;
+namespace TCMAB.Settings.ViewModels;
 
 public abstract class ViewModelBase : INotifyPropertyChanged
 {

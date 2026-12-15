@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace copysab {
+namespace tcmab {
 
 std::atomic<int> HookEngine::s_initCount{0};
 std::mutex HookEngine::s_initMutex;
@@ -119,4 +119,4 @@ bool HookEngine::RemoveAll() {
     return true;
 }
 
-} // namespace copysab
+} // namespace tcmab

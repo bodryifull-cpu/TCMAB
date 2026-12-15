@@ -1,4 +1,4 @@
-#include "CopySAB.h"
+#include "TCMAB.h"
 
 #include "Loader.h"
 #include "Logger.h"
@@ -10,7 +10,7 @@
 #include <future>
 #include <thread>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -46,9 +46,9 @@ void WorkerThread(std::promise<bool> initPromise) {
 
 } // namespace
 
-extern "C" bool StartHook() {
+extern "C" DWORD StartHook() {
     if (g_started.exchange(true)) {
-        return true;
+        return ERROR_SUCCESS; // already running
     }
 
     SetHookState(HookState::Starting);
@@ -60,14 +60,14 @@ extern "C" bool StartHook() {
     if (g_initFuture.wait_for(std::chrono::milliseconds(kStartTimeoutMs)) !=
         std::future_status::ready) {
         Logger::Error(L"StartHook timed out waiting for loader initialization");
-        return false;
+        return ERROR_TIMEOUT;
     }
 
     const bool ok = g_initFuture.get();
     if (!ok) {
         Logger::Error(L"Loader initialization failed");
     }
-    return ok;
+    return ok ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
 }
 
 extern "C" DWORD StopHook() {
@@ -95,4 +95,4 @@ extern "C" DWORD StopHook() {
     return 0;
 }
 
-} // namespace copysab
+} // namespace tcmab

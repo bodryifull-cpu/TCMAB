@@ -1,4 +1,4 @@
-# Silent Failures Review — CopySAB
+# Silent Failures Review — TCMAB
 
 **Scope:** `src/` (excluding `src/tests`)  
 **Date:** 2026-12-14  
@@ -6,13 +6,13 @@
 
 ## Executive Summary
 
-The codebase has a consistent pattern of logging errors but then continuing with degraded behavior. While most resource handles are managed with RAII, several key control flows silently ignore `HRESULT`, `GetLastError`, boolean results, and `std::future` states. The most dangerous silent failures are the loader stop sequence and the `CopySAB` DLL entry-point lifecycle, where ignored return values can leave Windows Explorer unstable.
+The codebase has a consistent pattern of logging errors but then continuing with degraded behavior. While most resource handles are managed with RAII, several key control flows silently ignore `HRESULT`, `GetLastError`, boolean results, and `std::future` states. The most dangerous silent failures are the loader stop sequence and the `TCMAB` DLL entry-point lifecycle, where ignored return values can leave Windows Explorer unstable.
 
 ## Findings
 
 | Severity | Location | Problem | Recommended Fix |
 |----------|----------|---------|-----------------|
-| **Critical** | `src/core/CopySAB.cpp:19-38` | `StartHook` launches `Loader::Run()` via `std::async` and returns `true` immediately; the returned `std::future` status is never checked. `StopHook` waits only 5 seconds and discards the `wait_for` result. If init/shutdown is still running at DLL unload, threads continue executing unloaded code. | Wait for the future in `StartHook` and return the real init result. In `StopHook`, capture `wait_for` status; if it times out, log critical error and keep the DLL loaded until the loader stops. |
+| **Critical** | `src/core/TCMAB.cpp:19-38` | `StartHook` launches `Loader::Run()` via `std::async` and returns `true` immediately; the returned `std::future` status is never checked. `StopHook` waits only 5 seconds and discards the `wait_for` result. If init/shutdown is still running at DLL unload, threads continue executing unloaded code. | Wait for the future in `StartHook` and return the real init result. In `StopHook`, capture `wait_for` status; if it times out, log critical error and keep the DLL loaded until the loader stops. |
 | **Critical** | `src/loader/main.cpp:229-239` | `CmdStop` calls `RunRemoteThread` for `StopHook` and `FreeLibrary` but ignores both return values. A failed stop still results in unloading. | Inspect the `StopHook` exit code. If it is non-zero, abort the stop sequence and report failure. Only call `FreeLibrary` after a successful stop. |
 | **High** | `src/loader/main.cpp:126-140` | `RunRemoteThread` ignores the return value of `WaitForSingleObject` and `GetExitCodeThread`. If the remote thread times out, it still returns `exitCode` (initially zero), hiding the failure. | Check `waitResult == WAIT_OBJECT_0` and `GetExitCodeThread` success. Return an error code on timeout or failure. |
 | **High** | `src/loader/main.cpp:142-163` | `InjectLibrary` calls `WriteProcessMemory` with `nullptr` for `lpNumberOfBytesWritten`. A partial write is not detected. | Pass a `SIZE_T` variable and verify that the number of bytes written equals the request size. |
@@ -26,7 +26,7 @@ The codebase has a consistent pattern of logging errors but then continuing with
 | **Medium** | `src/modules/startmenu/StartMenuWindow.cpp:469-509` | `OnKeyDown`/`OnChar` do not handle `VK_DOWN`/`VK_UP` or other navigation keys; unsupported input is silently swallowed. | Document the limited key handling or add navigation support; log unhandled keys during development builds. |
 | **Medium** | `src/core/Logger.cpp:76-101` | `Logger::Init` silently falls back from `%ProgramData%` to `%TEMP%` and then to `.\`. The caller receives only a bool and cannot distinguish primary vs. fallback location. | Return the chosen path (out parameter) and emit a warning through `OutputDebugStringW` when a fallback is used. |
 | **Medium** | `src/core/ConfigManager.cpp:226-247`, `286-307` | `Load()` returns default config when `GetConfigPath()` falls back to temp or fails. `GetConfigPath()` never logs why the primary location was unavailable. | Log the reason for each fallback step and expose the active config path to callers. |
-| **Medium** | `src/loader/main.cpp:59-71` | `DefaultDllPath` returns just `CopySAB.dll` in the current directory when `GetModuleFileNameW` returns `MAX_PATH` (truncated). The truncation is silent. | Check for truncation; if the path does not fit, fail loudly instead of falling back. |
+| **Medium** | `src/loader/main.cpp:59-71` | `DefaultDllPath` returns just `TCMAB.dll` in the current directory when `GetModuleFileNameW` returns `MAX_PATH` (truncated). The truncation is silent. | Check for truncation; if the path does not fit, fail loudly instead of falling back. |
 | **Medium** | `src/hooking/HookEngine.cpp:97-120` | `RemoveAll` continues even when `MH_DisableHook` or `MH_RemoveHook` fails, logging to stderr only. Hooks may remain active after the engine claims they are removed. | On failure, stop further operations and return `false` so the caller can abort shutdown. |
 | **Medium** | `src/hooking/SymbolResolver.cpp:76-83`, `155-163` | `ShutdownIfUnused` and `Cleanup` ignore failures of `SymCleanup` and `SymUnloadModule64`. Symbol state may leak between load/unload cycles. | Log failures and propagate a failure status so the next init can decide whether to reset the resolver. |
 | **Medium** | `src/modules/startmenu/StartMenuInterception.cpp:147-179` | `RunHookThread` signals `readyEvent` even if `SetWindowsHookExW` failed. `Start()` does detect this, but the thread continues running for a moment after reporting failure. | Signal `readyEvent` only after confirming the hook is installed, and exit the thread immediately on hook failure. |
@@ -42,7 +42,7 @@ The codebase has a consistent pattern of logging errors but then continuing with
 
 | Severity | Location | Problem | Recommended Fix |
 |----------|----------|---------|-----------------|
-| **Critical** | `src/core/CopySAB.cpp:25-37` | `std::async` future is stored globally but its status is ignored on both start and stop. The async thread may outlive the DLL. | Use a `std::thread` with an explicit join or a future whose status is checked. Do not allow unload until the thread exits. |
+| **Critical** | `src/core/TCMAB.cpp:25-37` | `std::async` future is stored globally but its status is ignored on both start and stop. The async thread may outlive the DLL. | Use a `std::thread` with an explicit join or a future whose status is checked. Do not allow unload until the thread exits. |
 | **High** | `src/modules/startmenu/StartMenuModule.cpp:147-182` | `ApplyStartMenuSettingsLocked` manually unlocks `g_mutex` before calling other functions and re-locks afterward. If an exception or early return occurs between unlock and lock, the mutex remains unlocked. | Use `std::unique_lock` with scoped re-locking via a helper or restructure to avoid manual unlock/lock. |
 | **Medium** | `src/modules/startmenu/StartMenuWindow.cpp:145-165` | `Stop()` posts `WM_QUIT` to the thread and joins with no timeout. If the thread is hung, `Stop()` blocks indefinitely. | Use a join with a timeout; if it expires, log a critical error and consider terminating the thread only as a last resort. |
 | **Medium** | `src/modules/startmenu/StartMenuInterception.cpp:119-141` | `Stop()` joins the hook thread with no timeout. A stuck `GetMessageW` loop will block shutdown. | Use `WaitForSingleObject` on the thread handle with a timeout before joining, and log if shutdown is delayed. |
@@ -59,7 +59,7 @@ The codebase has a consistent pattern of logging errors but then continuing with
 
 ## Top 5 Priorities
 
-1. **Fix the `CopySAB` DLL lifecycle** — never unload while `Loader::Run()` or its worker threads are still active (`CopySAB.cpp`).
+1. **Fix the `TCMAB` DLL lifecycle** — never unload while `Loader::Run()` or its worker threads are still active (`TCMAB.cpp`).
 2. **Make `CmdStop` fail-safe** — verify `StopHook` success before calling `FreeLibrary` (`loader/main.cpp`).
 3. **Propagate init/apply errors in `Loader::Run()`** — do not report "started" when modules or settings application failed (`Loader.cpp`).
 4. **Check `HandleSetConfig` persistence/application results** — return an error response when save or apply fails (`Loader.cpp`).

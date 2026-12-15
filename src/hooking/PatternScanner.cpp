@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -168,4 +168,4 @@ uintptr_t PatternScanner::FindPattern(const void* moduleBase, const char* idaPat
     return FindPattern(moduleBase, pattern);
 }
 
-} // namespace copysab
+} // namespace tcmab

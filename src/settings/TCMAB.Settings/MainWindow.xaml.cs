@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace CopySAB.Settings;
+namespace TCMAB.Settings;
 
 public partial class MainWindow : Window
 {

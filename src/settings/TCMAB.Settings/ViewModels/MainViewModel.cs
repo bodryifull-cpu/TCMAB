@@ -1,8 +1,8 @@
 using System.Windows;
-using CopySAB.Settings.Models;
-using CopySAB.Settings.Services;
+using TCMAB.Settings.Models;
+using TCMAB.Settings.Services;
 
-namespace CopySAB.Settings.ViewModels;
+namespace TCMAB.Settings.ViewModels;
 
 public sealed class MainViewModel : ViewModelBase, IDisposable
 {

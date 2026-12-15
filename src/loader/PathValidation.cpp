@@ -4,7 +4,7 @@
 
 #include <cwctype>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -85,11 +85,11 @@ std::vector<std::wstring> GetTrustedDllDirectories() {
         if (!copySabDir.empty() && copySabDir.back() != L'\\') {
             copySabDir += L'\\';
         }
-        copySabDir += L"CopySAB";
+        copySabDir += L"TCMAB";
         dirs.push_back(copySabDir);
     }
 
     return dirs;
 }
 
-} // namespace copysab
+} // namespace tcmab

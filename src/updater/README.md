@@ -1,6 +1,6 @@
 # Updater
 
-Future update service for CopySAB.
+Future update service for TCMAB.
 
 Responsibilities:
 

@@ -1,6 +1,6 @@
 #include <windows.h>
 
-#include "CopySAB.h"
+#include "TCMAB.h"
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
     switch (reason) {
@@ -11,7 +11,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
     case DLL_PROCESS_DETACH:
         // lpReserved is nullptr for a clean unload and non-null on process termination.
         if (lpReserved == nullptr) {
-            copysab::StopHook();
+            tcmab::StopHook();
         }
         break;
     }

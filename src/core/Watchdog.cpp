@@ -7,7 +7,7 @@
 
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -137,4 +137,4 @@ bool Watchdog::RestartExplorer() {
     return false;
 }
 
-} // namespace copysab
+} // namespace tcmab

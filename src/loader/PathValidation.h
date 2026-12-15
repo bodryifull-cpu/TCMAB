@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 // Returns true when |path| resides under one of the supplied trusted
 // directories. All paths are normalized with GetFullPathNameW and compared
@@ -13,7 +13,7 @@ bool IsTrustedDllPath(const std::wstring& path,
 
 // Builds the trusted directory list for the current loader process:
 //   1. the directory containing the loader executable
-//   2. %ProgramFiles%\CopySAB
+//   2. %ProgramFiles%\TCMAB
 std::vector<std::wstring> GetTrustedDllDirectories();
 
-} // namespace copysab
+} // namespace tcmab

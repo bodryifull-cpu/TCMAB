@@ -7,7 +7,7 @@
 
 #include <windows.h>
 
-namespace copysab {
+namespace tcmab {
 
 using PipeHandler = std::function<void(const std::wstring& request, std::wstring& response)>;
 
@@ -41,4 +41,4 @@ private:
     std::atomic<bool> running_ = false;
 };
 
-} // namespace copysab
+} // namespace tcmab

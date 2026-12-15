@@ -1,6 +1,6 @@
-using CopySAB.Settings.Models;
+using TCMAB.Settings.Models;
 
-namespace CopySAB.Settings.ViewModels;
+namespace TCMAB.Settings.ViewModels;
 
 public sealed class ExplorerViewModel : ViewModelBase
 {

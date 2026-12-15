@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 namespace tests {
 
 namespace {
@@ -68,7 +68,7 @@ std::wstring MakeTempFilePath() {
     std::random_device rd;
     std::mt19937 gen(rd());
     std::uniform_int_distribution<> dist(0, 999999);
-    return std::wstring(tempDir) + L"copysab_updater_test_" + std::to_wstring(dist(gen)) + L".tmp";
+    return std::wstring(tempDir) + L"tcmab_updater_test_" + std::to_wstring(dist(gen)) + L".tmp";
 }
 
 void WriteFileUtf8(const std::wstring& path, const std::string& data) {
@@ -229,7 +229,7 @@ TEST(HexHelpers, DecodeRejectsNonHex) {
 
 TEST(VerifySha256, MatchesKnownFileHash) {
     const std::wstring path = MakeTempFilePath();
-    const std::string content = "Hello, CopySAB updater!";
+    const std::string content = "Hello, TCMAB updater!";
     WriteFileUtf8(path, content);
 
     const auto hash = ComputeSha256(path);
@@ -269,4 +269,4 @@ TEST(VerifySha256, RejectsInvalidExpectedHex) {
 }
 
 } // namespace tests
-} // namespace copysab
+} // namespace tcmab

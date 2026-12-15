@@ -1,9 +1,9 @@
-// copysab-loader: CLI that loads CopySAB.dll into explorer.exe and controls it.
+// tcmab-loader: CLI that loads TCMAB.dll into explorer.exe and controls it.
 //
 // Commands:
-//   run [dllPath]      Inject CopySAB.dll into explorer.exe and call StartHook.
+//   run [dllPath]      Inject TCMAB.dll into explorer.exe and call StartHook.
 //   stop [dllPath]     Call StopHook in explorer.exe, then unload the DLL.
-//   status [dllPath]   Report whether CopySAB.dll is loaded in explorer.exe.
+//   status [dllPath]   Report whether TCMAB.dll is loaded in explorer.exe.
 //   install [dllPath]  Register autorun (HKCU Run key) for "run" command.
 //   uninstall          Remove autorun registration.
 
@@ -23,10 +23,10 @@
 
 namespace {
 
-constexpr wchar_t kDllFileName[] = L"CopySAB.dll";
+constexpr wchar_t kDllFileName[] = L"TCMAB.dll";
 constexpr wchar_t kExplorerName[] = L"explorer.exe";
 constexpr wchar_t kRunKeyPath[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t kRunValueName[] = L"CopySAB";
+constexpr wchar_t kRunValueName[] = L"TCMAB";
 
 class Handle {
 public:
@@ -258,8 +258,8 @@ RunCommandArgs ParseRunArgs(int argc, wchar_t* argv[], int commandIndex) {
 
 int CmdRun(const std::wstring& dllPath, bool allowAnyPath) {
     if (!allowAnyPath) {
-        const std::vector<std::wstring> trustedDirs = copysab::GetTrustedDllDirectories();
-        if (!copysab::IsTrustedDllPath(dllPath, trustedDirs)) {
+        const std::vector<std::wstring> trustedDirs = tcmab::GetTrustedDllDirectories();
+        if (!tcmab::IsTrustedDllPath(dllPath, trustedDirs)) {
             fwprintf(stderr,
                      L"DLL path is not in a trusted location. Use --allow-any-path only for debugging.\n");
             return 1;
@@ -275,7 +275,7 @@ int CmdRun(const std::wstring& dllPath, bool allowAnyPath) {
     }
 
     if (FindModuleBase(pid, kDllFileName) != 0) {
-        fwprintf(stderr, L"CopySAB.dll is already loaded in explorer.exe\n");
+        fwprintf(stderr, L"TCMAB.dll is already loaded in explorer.exe\n");
         return 1;
     }
 
@@ -294,7 +294,7 @@ int CmdRun(const std::wstring& dllPath, bool allowAnyPath) {
     }
 
     error = RunRemoteThread(process.Get(), base + startHookRva, nullptr);
-    wprintf(L"CopySAB started in explorer.exe (pid %lu), StartHook exit=%lu\n", pid, error);
+    wprintf(L"TCMAB started in explorer.exe (pid %lu), StartHook exit=%lu\n", pid, error);
     return error == ERROR_SUCCESS ? 0 : 1;
 }
 
@@ -307,7 +307,7 @@ int CmdStop(const std::wstring& dllPath) {
 
     const uintptr_t base = FindModuleBase(pid, kDllFileName);
     if (base == 0) {
-        fwprintf(stderr, L"CopySAB.dll is not loaded in explorer.exe\n");
+        fwprintf(stderr, L"TCMAB.dll is not loaded in explorer.exe\n");
         return 1;
     }
 
@@ -341,7 +341,7 @@ int CmdStop(const std::wstring& dllPath) {
         return 1;
     }
 
-    wprintf(L"CopySAB stopped in explorer.exe (pid %lu)\n", pid);
+    wprintf(L"TCMAB stopped in explorer.exe (pid %lu)\n", pid);
     return 0;
 }
 
@@ -352,7 +352,7 @@ int CmdStatus() {
         return 1;
     }
     const uintptr_t base = FindModuleBase(pid, kDllFileName);
-    wprintf(L"explorer.exe pid=%lu, CopySAB.dll %s\n", pid, base != 0 ? L"LOADED" : L"not loaded");
+    wprintf(L"explorer.exe pid=%lu, TCMAB.dll %s\n", pid, base != 0 ? L"LOADED" : L"not loaded");
     return base != 0 ? 0 : 2;
 }
 
@@ -410,10 +410,10 @@ int CmdUninstall() {
 }
 
 void PrintUsage() {
-    wprintf(L"copysab-loader <command> [dllPath]\n"
-            L"  run [dllPath]      inject CopySAB.dll into explorer.exe and start\n"
-            L"  stop [dllPath]     stop and unload CopySAB.dll\n"
-            L"  status             check whether CopySAB.dll is loaded\n"
+    wprintf(L"tcmab-loader <command> [dllPath]\n"
+            L"  run [dllPath]      inject TCMAB.dll into explorer.exe and start\n"
+            L"  stop [dllPath]     stop and unload TCMAB.dll\n"
+            L"  status             check whether TCMAB.dll is loaded\n"
             L"  install [dllPath]  register autorun via HKCU Run key\n"
             L"  uninstall          remove autorun registration\n");
 }

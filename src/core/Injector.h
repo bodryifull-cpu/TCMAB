@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 class Injector {
 public:
@@ -13,4 +13,4 @@ public:
     bool InjectIntoExplorer(const std::wstring& dllPath);
 };
 
-} // namespace copysab
+} // namespace tcmab

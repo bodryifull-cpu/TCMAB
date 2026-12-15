@@ -4,7 +4,7 @@
 
 #include <Logger.h>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -58,4 +58,4 @@ bool ApplyExplorerSettings(const ExplorerSettings& settings) {
     return true;
 }
 
-} // namespace copysab
+} // namespace tcmab

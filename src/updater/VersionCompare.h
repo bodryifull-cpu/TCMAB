@@ -3,7 +3,7 @@
 #include <optional>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 struct SemVer {
     int major = 0;
@@ -14,4 +14,4 @@ struct SemVer {
 std::optional<SemVer> ParseVersion(const std::string& version);
 int CompareVersions(const SemVer& lhs, const SemVer& rhs);
 
-} // namespace copysab
+} // namespace tcmab

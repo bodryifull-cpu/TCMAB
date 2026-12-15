@@ -1,10 +1,10 @@
-<Window x:Class="CopySAB.Settings.MainWindow"
+<Window x:Class="TCMAB.Settings.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="CopySAB Settings" Height="320" Width="480"
+        Title="TCMAB Settings" Height="320" Width="480"
         MinHeight="260" MinWidth="360"
         WindowStartupLocation="CenterScreen">
     <Grid>
@@ -17,7 +17,7 @@
         <Border Grid.Row="0" Background="#FFFEF3C7" BorderBrush="#FFF59E0B" BorderThickness="0,0,0,1"
                 Padding="12,8" Visibility="{Binding CoreUnavailableMessageVisibility}">
             <TextBlock TextWrapping="Wrap"
-                       Text="Ядро CopySAB не загружено или недоступно. Настройки нельзя изменить до подключения к \\.\\pipe\\CopySAB_v1. Запустите Проводник с установленным CopySAB и нажмите «Обновить»." />
+                       Text="Ядро TCMAB не загружено или недоступно. Настройки нельзя изменить до подключения к \\.\\pipe\\TCMAB_v1. Запустите Проводник с установленным TCMAB и нажмите «Обновить»." />
         </Border>
 
         <GroupBox Grid.Row="1" Margin="12" Header="Проводник" IsEnabled="{Binding IsInputEnabled}">

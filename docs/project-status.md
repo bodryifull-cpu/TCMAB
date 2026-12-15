@@ -1,4 +1,4 @@
-# Статус проекта CopySAB
+# Статус проекта TCMAB
 
 **Актуально на:** 2026-12-15  
 **Версия ядра:** 0.1.0
@@ -22,7 +22,7 @@
 
 Проверено на реальной машине:
 
-- Инъекция и выгрузка `CopySAB.dll` в/из `explorer.exe` без падений.
+- Инъекция и выгрузка `TCMAB.dll` в/из `explorer.exe` без падений.
 - IPC: `GetStatus`, `ModuleToggle` (с откатом реестра), `RestartExplorer` (реальный перезапуск через helper).
 - Классическое контекстное меню активно после перезапуска Explorer (подтверждено визуально).
 - Найдено и исправлено 6 багов (см. коммит `fix: six bugs found during live on-machine testing`).
@@ -44,11 +44,11 @@
 
 ## Что работает прямо сейчас
 
-- `copysab-loader run/stop/status/install/uninstall` (с ограничением доверенных путей DLL).
+- `tcmab-loader run/stop/status/install/uninstall` (с ограничением доверенных путей DLL).
 - IPC `GetConfig`, `SetConfig`, `GetStatus`, `RestartExplorer`, `ModuleToggle`.
 - Классическое контекстное меню Проводника (вкл/выкл + перезапуск Explorer, откат при выключении).
 - Автоматический перезапуск `explorer.exe` watchdog'ом.
-- Чтение/запись `%ProgramData%\CopySAB\config.json` с валидацией.
+- Чтение/запись `%ProgramData%\TCMAB\config.json` с валидацией.
 - WPF-настройщик, связанный с ядром по IPC.
 - MSI-установщик с автозапуском через Active Setup.
 - 48 C++ юнит-тестов.

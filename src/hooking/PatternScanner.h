@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 struct Pattern {
     std::vector<uint8_t> bytes;
@@ -31,4 +31,4 @@ private:
     bool GetTextSection(const void* moduleBase, const uint8_t*& start, size_t& size) const;
 };
 
-} // namespace copysab
+} // namespace tcmab

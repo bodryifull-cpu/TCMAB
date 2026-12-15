@@ -11,7 +11,7 @@
 #include <fstream>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 namespace tests {
 
 namespace {
@@ -35,29 +35,29 @@ void WriteFileUtf8(const std::wstring& path, const std::string& data) {
 } // namespace
 
 TEST(PathValidation, AcceptsDllInTrustedDirectory) {
-    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\CopySAB"};
-    EXPECT_TRUE(IsTrustedDllPath(L"C:\\Program Files\\CopySAB\\CopySAB.dll", trusted));
+    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\TCMAB"};
+    EXPECT_TRUE(IsTrustedDllPath(L"C:\\Program Files\\TCMAB\\TCMAB.dll", trusted));
 }
 
 TEST(PathValidation, AcceptsDifferentCase) {
-    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\CopySAB"};
-    EXPECT_TRUE(IsTrustedDllPath(L"c:\\program files\\copysab\\CopySAB.dll", trusted));
+    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\TCMAB"};
+    EXPECT_TRUE(IsTrustedDllPath(L"c:\\program files\\tcmab\\TCMAB.dll", trusted));
 }
 
 TEST(PathValidation, RejectsPathOutsideTrustedRoot) {
-    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\CopySAB"};
-    EXPECT_FALSE(IsTrustedDllPath(L"C:\\Windows\\Temp\\CopySAB.dll", trusted));
+    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\TCMAB"};
+    EXPECT_FALSE(IsTrustedDllPath(L"C:\\Windows\\Temp\\TCMAB.dll", trusted));
 }
 
 TEST(PathValidation, RejectsPathThatOnlyPrefixesRootName) {
-    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\CopySAB"};
-    EXPECT_FALSE(IsTrustedDllPath(L"C:\\Program Files\\CopySAB-Other\\x.dll", trusted));
+    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\TCMAB"};
+    EXPECT_FALSE(IsTrustedDllPath(L"C:\\Program Files\\TCMAB-Other\\x.dll", trusted));
 }
 
 TEST(PathValidation, NormalizesRelativePaths) {
-    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\CopySAB"};
+    const std::vector<std::wstring> trusted = {L"C:\\Program Files\\TCMAB"};
     EXPECT_TRUE(
-        IsTrustedDllPath(L"C:\\Program Files\\CopySAB\\..\\CopySAB\\CopySAB.dll", trusted));
+        IsTrustedDllPath(L"C:\\Program Files\\TCMAB\\..\\TCMAB\\TCMAB.dll", trusted));
 }
 
 TEST(PipeFrameLimits, AcceptsSmallFrames) {
@@ -103,4 +103,4 @@ TEST(AuthenticodeVerifier, ThumbprintAllowListMatchesCaseInsensitive) {
 }
 
 } // namespace tests
-} // namespace copysab
+} // namespace tcmab

@@ -10,7 +10,7 @@
 #include <sstream>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -164,4 +164,4 @@ AuthenticodeVerificationResult VerifyAuthenticodeSignature(
     return result;
 }
 
-} // namespace copysab
+} // namespace tcmab

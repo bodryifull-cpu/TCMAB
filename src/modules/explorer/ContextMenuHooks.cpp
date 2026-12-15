@@ -6,7 +6,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -106,4 +106,4 @@ bool IsClassicContextMenuEnabled() {
     return IsClsidBlocked(kInprocServer32Path) && IsClsidBlocked(kInprocServer32Path2);
 }
 
-} // namespace copysab
+} // namespace tcmab

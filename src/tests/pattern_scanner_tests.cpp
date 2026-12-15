@@ -6,7 +6,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-namespace copysab {
+namespace tcmab {
 
 // Place a known byte sequence inside the .text section so the scanner can find it.
 // Unique markers at both ends make accidental matches elsewhere extremely unlikely.
@@ -85,4 +85,4 @@ TEST(PatternScanner, ReturnsZeroForInvalidPattern) {
     EXPECT_EQ(pattern.mask.size(), 0u);
 }
 
-} // namespace copysab
+} // namespace tcmab

@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -140,7 +140,7 @@ bool Download(const std::string& url, const std::wstring& destPath) {
     }
 
     const WinHttpHandle session(WinHttpOpen(
-        L"CopySAB/1.0",
+        L"TCMAB/1.0",
         WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
         WINHTTP_NO_PROXY_NAME,
         WINHTTP_NO_PROXY_BYPASS,
@@ -357,4 +357,4 @@ std::optional<std::vector<uint8_t>> HexDecode(const std::string& hex) {
     return result;
 }
 
-} // namespace copysab
+} // namespace tcmab

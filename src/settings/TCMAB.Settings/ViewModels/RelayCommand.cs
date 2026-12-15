@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace CopySAB.Settings.ViewModels;
+namespace TCMAB.Settings.ViewModels;
 
 public sealed class RelayCommand : ICommand
 {

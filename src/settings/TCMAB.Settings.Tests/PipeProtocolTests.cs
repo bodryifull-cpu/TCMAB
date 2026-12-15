@@ -1,11 +1,11 @@
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
-using CopySAB.Settings.Models;
-using CopySAB.Settings.Services;
+using TCMAB.Settings.Models;
+using TCMAB.Settings.Services;
 using Xunit;
 
-namespace CopySAB.Settings.Tests;
+namespace TCMAB.Settings.Tests;
 
 public class PipeProtocolTests : IDisposable
 {
@@ -15,7 +15,7 @@ public class PipeProtocolTests : IDisposable
 
     public PipeProtocolTests()
     {
-        _pipeName = $"CopySAB_test_{Guid.NewGuid():N}";
+        _pipeName = $"TCMAB_test_{Guid.NewGuid():N}";
         _server = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         _client = new PipeClient(_pipeName);
     }

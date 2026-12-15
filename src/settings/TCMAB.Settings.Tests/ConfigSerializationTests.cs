@@ -1,9 +1,9 @@
 using System.Text.Json;
-using CopySAB.Settings.Models;
-using CopySAB.Settings.Services;
+using TCMAB.Settings.Models;
+using TCMAB.Settings.Services;
 using Xunit;
 
-namespace CopySAB.Settings.Tests;
+namespace TCMAB.Settings.Tests;
 
 public class ConfigSerializationTests
 {

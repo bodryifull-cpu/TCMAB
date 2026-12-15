@@ -2,9 +2,9 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using CopySAB.Settings.Models;
+using TCMAB.Settings.Models;
 
-namespace CopySAB.Settings.Services;
+namespace TCMAB.Settings.Services;
 
 public sealed class PipeClient : IPipeClient, IDisposable
 {
@@ -29,7 +29,7 @@ public sealed class PipeClient : IPipeClient, IDisposable
     public ConnectionState State { get; private set; } = ConnectionState.Unknown;
     public string? LastError { get; private set; }
 
-    public PipeClient(string pipeName = "CopySAB_v1")
+    public PipeClient(string pipeName = "TCMAB_v1")
     {
         _pipeName = pipeName;
     }

@@ -36,10 +36,10 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Build
-        run: dotnet build src\settings\CopySAB.Settings.sln -c Release
+        run: dotnet build src\settings\TCMAB.Settings.sln -c Release
 
       - name: Test
-        run: dotnet test src\settings\CopySAB.Settings.sln -c Release --no-build
+        run: dotnet test src\settings\TCMAB.Settings.sln -c Release --no-build
 
   msi:
     name: Build MSI
@@ -64,7 +64,7 @@ jobs:
         run: cmake --build build --config Release
 
       - name: Build WPF Release
-        run: dotnet build src\settings\CopySAB.Settings.sln -c Release
+        run: dotnet build src\settings\TCMAB.Settings.sln -c Release
 
       - name: Build MSI
         run: src\installer\build.cmd
@@ -72,6 +72,6 @@ jobs:
       - name: Upload MSI
         uses: actions/upload-artifact@v4
         with:
-          name: CopySAB-0.1.0-x64.msi
-          path: src\installer\publish\CopySAB-0.1.0-x64.msi
+          name: TCMAB-0.1.0-x64.msi
+          path: src\installer\publish\TCMAB-0.1.0-x64.msi
           if-no-files-found: error

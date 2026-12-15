@@ -1,4 +1,4 @@
-// testhost: loads CopySAB.dll into THIS process and calls StartHook/StopHook.
+// testhost: loads TCMAB.dll into THIS process and calls StartHook/StopHook.
 // Lets us reproduce loader crashes without touching explorer.exe.
 // Build: cl /MT /EHsc /W4 testhost.cpp
 #define NOMINMAX
@@ -8,7 +8,7 @@
 
 int wmain(int argc, wchar_t* argv[]) {
     if (argc < 2) {
-        wprintf(L"usage: testhost <path-to-CopySAB.dll>\n");
+        wprintf(L"usage: testhost <path-to-TCMAB.dll>\n");
         return 1;
     }
 

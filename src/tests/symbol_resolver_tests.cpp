@@ -6,7 +6,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-namespace copysab {
+namespace tcmab {
 
 TEST(SymbolResolver, ResolveKnownKernel32Export) {
     const HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
@@ -36,8 +36,8 @@ TEST(SymbolResolver, ResolveMissingSymbolReturnsZero) {
         GTEST_SKIP() << "Symbol resolver initialization failed";
     }
 
-    const uintptr_t resolved = resolver.Resolve("CopySAB_DoesNotExist_12345");
+    const uintptr_t resolved = resolver.Resolve("TCMAB_DoesNotExist_12345");
     EXPECT_EQ(resolved, 0u);
 }
 
-} // namespace copysab
+} // namespace tcmab

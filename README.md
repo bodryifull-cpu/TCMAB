@@ -1,4 +1,4 @@
-# CopySAB
+# TCMAB
 
 Лёгкая утилита для Windows 11, возвращающая **классическое контекстное меню Проводника** (как в Windows 10 — без «Показать дополнительные параметры»).
 
@@ -6,13 +6,13 @@
 
 ## Быстрая установка
 
-1. Скачайте `CopySAB-0.1.0-x64.msi` из [Releases](https://github.com/имя-репозитория/CopySAB/releases).
+1. Скачайте `TCMAB-0.1.0-x64.msi` из [Releases](https://github.com/имя-репозитория/TCMAB/releases).
 2. Запустите MSI и завершите установку.
 3. Перезапустите Проводник:
-   - нажмите кнопку **«Перезапустить Explorer»** в GUI CopySAB, либо
+   - нажмите кнопку **«Перезапустить Explorer»** в GUI TCMAB, либо
    - выполните в командной строке от имени администратора:
      ```cmd
-     copysab-loader run
+     tcmab-loader run
      powershell -File tools\pipe-client.ps1 -Json "{\"id\":\"1\",\"type\":\"RestartExplorer\"}"
      ```
    - или просто выйдите из системы и снова войдите.
@@ -25,7 +25,7 @@
 <!-- TODO: автор добавит скриншоты перед публикацией -->
 
 - **Классическое контекстное меню:** TODO
-- **Окно настроек CopySAB:** TODO
+- **Окно настроек TCMAB:** TODO
 - **О процекте / updater:** TODO
 
 ## Поддерживаемые версии
@@ -40,13 +40,13 @@
 
 | Фича | Статус | Примечание |
 |------|--------|------------|
-| Инжекция `CopySAB.dll` в `explorer.exe` + `copysab-loader` CLI | ✅ Проверено вживую | Команды: `run`, `stop`, `status`, `install`, `uninstall`; инъекция ограничена доверенными путями |
-| Ядро: `Loader`, `Injector`, `PipeServer`, `Watchdog`, `Logger`, `ConfigManager` | ✅ Проверено вживую | IPC через `\\.\pipe\CopySAB_v1` (ACL, лимит фрейма 1 МБ) |
+| Инжекция `TCMAB.dll` в `explorer.exe` + `tcmab-loader` CLI | ✅ Проверено вживую | Команды: `run`, `stop`, `status`, `install`, `uninstall`; инъекция ограничена доверенными путями |
+| Ядро: `Loader`, `Injector`, `PipeServer`, `Watchdog`, `Logger`, `ConfigManager` | ✅ Проверено вживую | IPC через `\\.\pipe\TCMAB_v1` (ACL, лимит фрейма 1 МБ) |
 | **Explorer: классическое контекстное меню** | ✅ Проверено вживую | Блокировка CLSID через пустой `InprocServer32`; требует перезапуска Explorer; отключение модуля откатывает ключи |
 | IPC `GetStatus` / `SetConfig` / `ModuleToggle` / `RestartExplorer` | ✅ Проверено вживую | `RestartExplorer` перезапускает Explorer через отдельный helper-процесс |
 | **Settings GUI** (WPF, .NET 8) | ✅ Собран | `src/settings/`, MVVM, 10 xunit-тестов; подключается к ядру по IPC |
 | **Updater** | ✅ Собран | WinHTTP (только HTTPS), SHA-256 (BCrypt), проверка Authenticode (WinVerifyTrust), установка за feature flag |
-| **Installer** (WiX v4 MSI) | ✅ Собран | `src/installer/publish/CopySAB-0.1.0-x64.msi`, ICE-валидация, автозапуск через Active Setup |
+| **Installer** (WiX v4 MSI) | ✅ Собран | `src/installer/publish/TCMAB-0.1.0-x64.msi`, ICE-валидация, автозапуск через Active Setup |
 | Hook-движок (`HookEngine`, `SymbolResolver`, `PatternScanner`) | ✅ Работает | Обёртка MinHook + `dbghelp` + pattern-сканнер |
 
 ## Требования для сборки
@@ -69,13 +69,13 @@ cmake --build build --config Release
 
 Артефакты:
 
-- `build\src\core\Release\CopySAB.dll` — DLL, инжектируемая в `explorer.exe`.
-- `build\src\loader\Release\copysab-loader.exe` — CLI-загрузчик.
+- `build\src\core\Release\TCMAB.dll` — DLL, инжектируемая в `explorer.exe`.
+- `build\src\loader\Release\tcmab-loader.exe` — CLI-загрузчик.
 
 ### Приложение настроек (WPF)
 
 ```cmd
-dotnet build src\settings\CopySAB.Settings.sln -c Release
+dotnet build src\settings\TCMAB.Settings.sln -c Release
 ```
 
 ### MSI-установщик
@@ -84,61 +84,61 @@ dotnet build src\settings\CopySAB.Settings.sln -c Release
 src\installer\build.cmd
 ```
 
-Собирает `src\installer\publish\CopySAB-0.1.0-x64.msi` из Release-артефактов (WPF GUI включается автоматически, если собран).
+Собирает `src\installer\publish\TCMAB-0.1.0-x64.msi` из Release-артефактов (WPF GUI включается автоматически, если собран).
 
 ## Запуск на живой системе
 
-> ⚠️ **Предупреждение:** CopySAB модифицирует `explorer.exe` и реестр Windows. Перед тестами на реальной машине сохраните работу.
+> ⚠️ **Предупреждение:** TCMAB модифицирует `explorer.exe` и реестр Windows. Перед тестами на реальной машине сохраните работу.
 
-После установки MSI CopySAB запускается автоматически через Active Setup при следующем входе пользователя. Для немедленного применения:
+После установки MSI TCMAB запускается автоматически через Active Setup при следующем входе пользователя. Для немедленного применения:
 
 1. Откройте командную строку от имени администратора.
-2. Перейдите в `C:\Program Files\CopySAB\`.
+2. Перейдите в `C:\Program Files\TCMAB\`.
 3. Запустите loader и перезапустите Explorer:
 
    ```cmd
-   copysab-loader run
-   copysab-loader status
+   tcmab-loader run
+   tcmab-loader status
    powershell -File tools\pipe-client.ps1 -Json "{\"id\":\"1\",\"type\":\"RestartExplorer\"}"
    ```
 
 4. Остановка и выгрузка:
 
    ```cmd
-   copysab-loader stop
+   tcmab-loader stop
    ```
 
 5. Автозагрузка (регистрация в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`):
 
    ```cmd
-   copysab-loader install
-   copysab-loader uninstall
+   tcmab-loader install
+   tcmab-loader uninstall
    ```
 
 ## Удаление
 
 ### Способ 1: через «Приложения» Windows
 
-Откройте **Параметры → Приложения → Установленные приложения**, найдите **CopySAB** и нажмите **Удалить**. Это полностью восстановит стоковое контекстное меню Windows 11.
+Откройте **Параметры → Приложения → Установленные приложения**, найдите **TCMAB** и нажмите **Удалить**. Это полностью восстановит стоковое контекстное меню Windows 11.
 
 ### Способ 2: через командную строку
 
 Если у вас остался файл MSI:
 
 ```cmd
-msiexec /x src\installer\publish\CopySAB-0.1.0-x64.msi /qn /l*v C:\Temp\CopySAB_uninstall.log
+msiexec /x src\installer\publish\TCMAB-0.1.0-x64.msi /qn /l*v C:\Temp\TCMAB_uninstall.log
 ```
 
 Или по UpgradeCode:
 
 ```cmd
-msiexec /x {0FC09149-EC64-4ECB-A42E-5EA2315B7CF8} /qn /l*v C:\Temp\CopySAB_uninstall.log
+msiexec /x {0FC09149-EC64-4ECB-A42E-5EA2315B7CF8} /qn /l*v C:\Temp\TCMAB_uninstall.log
 ```
 
 При удалении MSI:
 
-- останавливает и выгружает `CopySAB.dll` из `explorer.exe`;
-- удаляет файлы из `C:\Program Files\CopySAB\`;
+- останавливает и выгружает `TCMAB.dll` из `explorer.exe`;
+- удаляет файлы из `C:\Program Files\TCMAB\`;
 - удаляет ключи Active Setup в `HKLM`;
 - удаляет `HKCU` Run-ключ для пользователя, запустившего удаление.
 
@@ -146,7 +146,7 @@ msiexec /x {0FC09149-EC64-4ECB-A42E-5EA2315B7CF8} /qn /l*v C:\Temp\CopySAB_unins
 
 ```cmd
 ctest --test-dir build -C Release --output-on-failure
-dotnet test src\settings\CopySAB.Settings.sln -c Release
+dotnet test src\settings\TCMAB.Settings.sln -c Release
 ```
 
 Запускайте оба набора; C++-тесты отображают своё актуальное количество при выполнении `ctest`. Один тест `SymbolResolver.ResolveKnownKernel32Export` пропускается без доступа к символам ядра.
@@ -167,7 +167,7 @@ dotnet test src\settings\CopySAB.Settings.sln -c Release
 ├── src/
 │   ├── core/        # Loader, Injector, PipeServer, Watchdog, Logger, ConfigManager
 │   ├── hooking/     # HookEngine (MinHook), SymbolResolver (dbghelp), PatternScanner
-│   ├── loader/      # copysab-loader CLI
+│   ├── loader/      # tcmab-loader CLI
 │   ├── modules/
 │   │   └── explorer/  # классическое контекстное меню
 │   ├── settings/    # WPF .NET 8 GUI + PipeClient
@@ -179,7 +179,7 @@ dotnet test src\settings\CopySAB.Settings.sln -c Release
 
 ## Конфигурация
 
-Файл `%ProgramData%\CopySAB\config.json` (создаётся автоматически с дефолтами):
+Файл `%ProgramData%\TCMAB\config.json` (создаётся автоматически с дефолтами):
 
 ```json
 {

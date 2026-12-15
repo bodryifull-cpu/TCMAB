@@ -22,7 +22,7 @@ What we *do* have:
 3. **Source-path strings** inside `Taskbar.dll` confirming the old taskband code paths still exist in this binary (`tasklistwnd.cpp`, `TaskGroup.cpp`, `IconContainer.cpp`, etc.).
 4. **Settings/registry strings** (`taskbar-position`, `taskbar-alignment`, `stuckBottomLeft`, `stuckBottomRight`, `trayBottom`, `trayLeft`, `trayRight`) useful for locating the configuration readers even without PDB.
 
-**Conclusion for CopySAB:** detours must be based on **pattern scanning / RTTI cross-reference / COM interface hooking**, not on PDB-resolved symbol names. The easiest first target is the **modern XAML taskbar in `Taskbar.View.dll`** because it exposes many method names via RTTI.
+**Conclusion for TCMAB:** detours must be based on **pattern scanning / RTTI cross-reference / COM interface hooking**, not on PDB-resolved symbol names. The easiest first target is the **modern XAML taskbar in `Taskbar.View.dll`** because it exposes many method names via RTTI.
 
 ---
 
@@ -228,4 +228,4 @@ Only source/build files are kept in the repo; intermediate dumps and build artif
 - **No PDBs are available** from Microsoft for the taskbar-related modules on Windows 11 build `10.0.26300.10251`.
 - The old `twinui.pcshell.dll` no longer exists; the modern taskbar is split into `Taskbar.View.dll` and `SystemTray.dll`.
 - We recovered **real implementation names** from RTTI in `Taskbar.View.dll`, giving us concrete detour targets such as `TaskbarFrame::UpdateTaskbarLocation`, `TaskbarFrame::OnAlignmentChanged`, `TaskbarFrame::UpdateIsSmallFrame`, and `TaskbarFrame::OnGroupingModeChanged`.
-- The recommended next step for CopySAB is to implement **pattern/RTTI-based resolution** for these methods and prototype a detour on `TaskbarFrame::UpdateTaskbarLocation` to prove the approach.
+- The recommended next step for TCMAB is to implement **pattern/RTTI-based resolution** for these methods and prototype a detour on `TaskbarFrame::UpdateTaskbarLocation` to prove the approach.

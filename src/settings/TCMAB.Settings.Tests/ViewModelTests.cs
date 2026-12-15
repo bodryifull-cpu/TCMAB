@@ -1,8 +1,8 @@
-using CopySAB.Settings.Models;
-using CopySAB.Settings.ViewModels;
+using TCMAB.Settings.Models;
+using TCMAB.Settings.ViewModels;
 using Xunit;
 
-namespace CopySAB.Settings.Tests;
+namespace TCMAB.Settings.Tests;
 
 public class ViewModelTests
 {

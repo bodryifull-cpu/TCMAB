@@ -9,14 +9,14 @@
 #include <thread>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 namespace {
 
 std::wstring MakeUniqueTempConfigPath() {
     static std::atomic<int> counter{0};
     std::filesystem::path dir =
         std::filesystem::temp_directory_path() /
-        "copysab_config_tests" /
+        "tcmab_config_tests" /
         std::to_string(counter.fetch_add(1));
     std::filesystem::create_directories(dir);
     return (dir / "config.json").wstring();
@@ -129,4 +129,4 @@ TEST_F(ConfigManagerTest, ThreadSafetySmoke) {
 }
 
 } // namespace
-} // namespace copysab
+} // namespace tcmab

@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 class HookEngine {
 public:
@@ -38,4 +38,4 @@ private:
     void ShutdownIfUnused();
 };
 
-} // namespace copysab
+} // namespace tcmab

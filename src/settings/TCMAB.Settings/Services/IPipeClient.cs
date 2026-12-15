@@ -1,6 +1,6 @@
-using CopySAB.Settings.Models;
+using TCMAB.Settings.Models;
 
-namespace CopySAB.Settings.Services;
+namespace TCMAB.Settings.Services;
 
 public interface IPipeClient
 {

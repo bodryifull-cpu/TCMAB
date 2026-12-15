@@ -3,7 +3,7 @@
 #include <optional>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 struct UpdateManifest {
     std::string version;
@@ -14,4 +14,4 @@ struct UpdateManifest {
 
 std::optional<UpdateManifest> ParseManifest(const std::string& json);
 
-} // namespace copysab
+} // namespace tcmab

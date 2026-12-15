@@ -4,7 +4,7 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>CopySAB.Settings.Tests</RootNamespace>
+    <RootNamespace>TCMAB.Settings.Tests</RootNamespace>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\CopySAB.Settings\CopySAB.Settings.csproj" />
+    <ProjectReference Include="..\TCMAB.Settings\TCMAB.Settings.csproj" />
   </ItemGroup>
 
 </Project>

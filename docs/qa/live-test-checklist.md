@@ -1,7 +1,7 @@
-# Чеклист живого тестирования CopySAB
+# Чеклист живого тестирования TCMAB
 
 **Актуально на:** 2026-12-15  
-**Цель:** проверить работу CopySAB на реальной Windows-системе с акцентом на инъекцию, контекстное меню Проводника, IPC, автозагрузку/удаление и полное восстановление системы.
+**Цель:** проверить работу TCMAB на реальной Windows-системе с акцентом на инъекцию, контекстное меню Проводника, IPC, автозагрузку/удаление и полное восстановление системы.
 
 > **Важно:** все операции выполнять на тестовой VM со снапшотом. Не нажимайте **Shut down** в меню питания, если VM не может быть быстро восстановлена. Для проверки питания используйте **Lock**, **Sleep**, **Restart** или **Sign out**.
 
@@ -10,26 +10,26 @@
 - Windows 11 23H2/24H2 или Windows 10 22H2 x64.
 - Права администратора.
 - Собранные артефакты:
-  - `build\src\core\Release\CopySAB.dll`
-  - `build\src\loader\Release\copysab-loader.exe`
+  - `build\src\core\Release\TCMAB.dll`
+  - `build\src\loader\Release\tcmab-loader.exe`
 - Baseline snapshot создан и готов к откату.
 
 ## 1. Инъекция и выгрузка DLL
 
-- [ ] Выполнить `copysab-loader status` — статус `not loaded`, код возврата `2`.
-- [ ] Выполнить `copysab-loader run` — загрузчик сообщает, что `CopySAB.dll` внедрена и `StartHook` вызван.
-- [ ] Убедиться, что `CopySAB.dll` присутствует в адресном пространстве `explorer.exe` (Process Explorer / Process Hacker).
-- [ ] Проверить логи в `%ProgramData%\CopySAB\logs` — нет критических ошибок инициализации.
-- [ ] Выполнить `copysab-loader status` — статус `LOADED`, код возврата `0`.
-- [ ] Выполнить `copysab-loader stop` — DLL выгружена, `status` снова `not loaded`.
-- [ ] Повторно запустить `copysab-loader run` — повторная инъекция проходит без падения Explorer.
+- [ ] Выполнить `tcmab-loader status` — статус `not loaded`, код возврата `2`.
+- [ ] Выполнить `tcmab-loader run` — загрузчик сообщает, что `TCMAB.dll` внедрена и `StartHook` вызван.
+- [ ] Убедиться, что `TCMAB.dll` присутствует в адресном пространстве `explorer.exe` (Process Explorer / Process Hacker).
+- [ ] Проверить логи в `%ProgramData%\TCMAB\logs` — нет критических ошибок инициализации.
+- [ ] Выполнить `tcmab-loader status` — статус `LOADED`, код возврата `0`.
+- [ ] Выполнить `tcmab-loader stop` — DLL выгружена, `status` снова `not loaded`.
+- [ ] Повторно запустить `tcmab-loader run` — повторная инъекция проходит без падения Explorer.
 
 ## 2. Контекстное меню Проводника
 
 > Модуль **explorer** включён по умолчанию. Изменение контекстного меню применяется через реестр и **требует перезапуска Explorer**.
 
 - [ ] До включения: правый клик на рабочем столе показывает современное меню Windows 11 с пунктом «Показать дополнительные параметры».
-- [ ] Запустить `copysab-loader run` (explorer-модуль включён по умолчанию).
+- [ ] Запустить `tcmab-loader run` (explorer-модуль включён по умолчанию).
 - [ ] Перезапустить Explorer:
   - через IPC `RestartExplorer`, либо
   - вручную: `taskkill /f /im explorer.exe` и запуск из Task Manager.
@@ -42,7 +42,7 @@
 
 ## 3. IPC
 
-- [ ] При запущенном ядре отправить запрос `GetStatus` через `copysab-settings` (WPF) или тестовый pipe-клиент.
+- [ ] При запущенном ядре отправить запрос `GetStatus` через `tcmab-settings` (WPF) или тестовый pipe-клиент.
 - [ ] В ответе присутствуют:
   - `coreVersion` — `"0.1.0"`.
   - `windowsBuild` — актуальная сборка ОС.
@@ -55,12 +55,12 @@
 
 ## 4. Автозагрузка и удаление
 
-- [ ] Выполнить `copysab-loader install` — в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` появляется значение `CopySAB`.
-- [ ] Выполнить `copysab-loader uninstall` — значение удаляется.
-- [ ] Выполнить `copysab-loader stop` — DLL выгружена.
+- [ ] Выполнить `tcmab-loader install` — в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` появляется значение `TCMAB`.
+- [ ] Выполнить `tcmab-loader uninstall` — значение удаляется.
+- [ ] Выполнить `tcmab-loader stop` — DLL выгружена.
 - [ ] Перезапустить Explorer вручную.
 - [ ] Убедиться, что контекстное меню вернулось к стоковому виду Windows.
-- [ ] При желании удалить `%ProgramData%\CopySAB` (конфиг и логи).
+- [ ] При желании удалить `%ProgramData%\TCMAB` (конфиг и логи).
 
 ## 5. Восстановление после сбоя
 
@@ -69,9 +69,9 @@
 
 ## Артефакты теста
 
-- Логи из `%ProgramData%\CopySAB\logs`.
+- Логи из `%ProgramData%\TCMAB\logs`.
 - Скриншоты контекстного меню.
-- Вывод `copysab-loader status` до/после.
+- Вывод `tcmab-loader status` до/после.
 - JSON-ответ `GetStatus`.
 
 ## Связанные документы

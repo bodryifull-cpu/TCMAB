@@ -5,7 +5,7 @@
 #include <cctype>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -117,4 +117,4 @@ std::optional<UpdateManifest> ParseManifest(const std::string& json) {
     return manifest;
 }
 
-} // namespace copysab
+} // namespace tcmab

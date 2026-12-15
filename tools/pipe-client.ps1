@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Json
 )
-$pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', 'CopySAB_v1', [System.IO.Pipes.PipeDirection]::InOut)
+$pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', 'TCMAB_v1', [System.IO.Pipes.PipeDirection]::InOut)
 $pipe.Connect(3000)
 $bytes = [System.Text.Encoding]::UTF8.GetBytes($Json)
 $len = [BitConverter]::GetBytes([uint32]$bytes.Length)

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace CopySAB.Settings.Models;
+namespace TCMAB.Settings.Models;
 
 public sealed class ProtocolRequest
 {

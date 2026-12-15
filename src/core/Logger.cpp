@@ -8,7 +8,7 @@
 #include <chrono>
 #include <ctime>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -33,7 +33,7 @@ std::wstring GetLogFilePath(const std::wstring& dir) {
     localtime_s(&localTime, &time);
     wchar_t buffer[32]{};
     wcsftime(buffer, std::size(buffer), L"%Y%m%d", &localTime);
-    return dir + L"\\copysab-" + buffer + L".log";
+    return dir + L"\\tcmab-" + buffer + L".log";
 }
 
 std::wstring GetProgramDataPath() {
@@ -42,7 +42,7 @@ std::wstring GetProgramDataPath() {
     if (len == 0 || len >= std::size(buffer)) {
         return {};
     }
-    return std::wstring(buffer) + L"\\CopySAB\\logs";
+    return std::wstring(buffer) + L"\\TCMAB\\logs";
 }
 
 std::wstring GetTempLogPath() {
@@ -59,7 +59,7 @@ std::wstring GetTempLogPath() {
     if (!path.empty() && path.back() != L'\\' && path.back() != L'/') {
         path += L'\\';
     }
-    return path + L"CopySAB\\logs";
+    return path + L"TCMAB\\logs";
 }
 
 void WriteLine(const std::wstring& level, const std::wstring& message) {
@@ -119,4 +119,4 @@ void Logger::Error(const std::wstring& message) {
     WriteLine(L"ERROR", message);
 }
 
-} // namespace copysab
+} // namespace tcmab

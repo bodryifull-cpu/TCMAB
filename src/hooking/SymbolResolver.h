@@ -9,7 +9,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-namespace copysab {
+namespace tcmab {
 
 class SymbolResolver {
 public:
@@ -38,4 +38,4 @@ private:
     void ShutdownIfUnused();
 };
 
-} // namespace copysab
+} // namespace tcmab

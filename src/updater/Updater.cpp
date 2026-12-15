@@ -10,7 +10,7 @@
 #include <filesystem>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -36,7 +36,7 @@ std::wstring GetDownloadDirectory(const std::wstring& requested) {
     if (!path.empty() && path.back() != L'\\' && path.back() != L'/') {
         path += L'\\';
     }
-    return path + L"CopySAB";
+    return path + L"TCMAB";
 }
 
 std::wstring GetFileNameFromUrl(const std::string& url) {
@@ -183,4 +183,4 @@ UpdateResult RunUpdateCycle(const UpdaterOptions& options) {
     return {UpdateStatus::Installed, {}};
 }
 
-} // namespace copysab
+} // namespace tcmab

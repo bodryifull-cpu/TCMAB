@@ -1,8 +1,8 @@
 using System.Windows;
-using CopySAB.Settings.Services;
-using CopySAB.Settings.ViewModels;
+using TCMAB.Settings.Services;
+using TCMAB.Settings.ViewModels;
 
-namespace CopySAB.Settings;
+namespace TCMAB.Settings;
 
 public partial class App : Application
 {

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 bool Download(const std::string& url, const std::wstring& destPath);
 bool VerifySha256(const std::wstring& filePath, const std::string& expectedHex);
@@ -13,4 +13,4 @@ bool VerifySha256(const std::wstring& filePath, const std::string& expectedHex);
 std::string HexEncode(const std::vector<uint8_t>& data);
 std::optional<std::vector<uint8_t>> HexDecode(const std::string& hex);
 
-} // namespace copysab
+} // namespace tcmab

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -51,7 +51,7 @@ bool HttpsGetString(const std::wstring& url, std::string& out) {
     }
 
     const HINTERNET session = WinHttpOpen(
-        L"CopySAB/1.0",
+        L"TCMAB/1.0",
         WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
         WINHTTP_NO_PROXY_NAME,
         WINHTTP_NO_PROXY_BYPASS,
@@ -159,4 +159,4 @@ std::optional<UpdateManifest> CheckForUpdate(
     return manifest;
 }
 
-} // namespace copysab
+} // namespace tcmab

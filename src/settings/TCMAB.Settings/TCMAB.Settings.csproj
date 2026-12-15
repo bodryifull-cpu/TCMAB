@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <RootNamespace>CopySAB.Settings</RootNamespace>
-    <AssemblyName>CopySAB.Settings</AssemblyName>
+    <RootNamespace>TCMAB.Settings</RootNamespace>
+    <AssemblyName>TCMAB.Settings</AssemblyName>
   </PropertyGroup>
 
 </Project>

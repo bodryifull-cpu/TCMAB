@@ -4,7 +4,7 @@
 #include <climits>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -81,4 +81,4 @@ int CompareVersions(const SemVer& lhs, const SemVer& rhs) {
     return 0;
 }
 
-} // namespace copysab
+} // namespace tcmab

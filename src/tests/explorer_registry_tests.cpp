@@ -6,7 +6,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-namespace copysab {
+namespace tcmab {
 namespace {
 
 class ExplorerRegistryTest : public ::testing::Test {
@@ -77,4 +77,4 @@ TEST_F(ExplorerRegistryTest, RestoreOriginalState) {
 }
 
 } // namespace
-} // namespace copysab
+} // namespace tcmab

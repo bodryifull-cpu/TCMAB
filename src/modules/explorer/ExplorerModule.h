@@ -1,6 +1,6 @@
 #pragma once
 
-namespace copysab {
+namespace tcmab {
 
 struct ExplorerSettings {
     bool classicContextMenu = true;
@@ -12,4 +12,4 @@ void ShutdownExplorerModule();
 
 bool ApplyExplorerSettings(const ExplorerSettings& settings);
 
-} // namespace copysab
+} // namespace tcmab

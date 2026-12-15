@@ -1,4 +1,4 @@
-namespace CopySAB.Settings.Services;
+namespace TCMAB.Settings.Services;
 
 public enum ConnectionState
 {

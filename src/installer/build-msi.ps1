@@ -57,11 +57,11 @@ function Install-Wix {
 # Resolve paths relative to this script
 $ArtifactsDir = (Resolve-Path $ArtifactsDir).Path
 $DocsDir = Split-Path $ArtifactsDir -Parent
-$SettingsDir = [System.IO.Path]::Combine($DocsDir, 'src', 'settings', 'CopySAB.Settings', 'bin', 'Release', 'net8.0-windows')
+$SettingsDir = [System.IO.Path]::Combine($DocsDir, 'src', 'settings', 'TCMAB.Settings', 'bin', 'Release', 'net8.0-windows')
 
 $requiredFiles = @(
-    [System.IO.Path]::Combine($ArtifactsDir, 'src', 'core', 'Release', 'CopySAB.dll'),
-    [System.IO.Path]::Combine($ArtifactsDir, 'src', 'loader', 'Release', 'copysab-loader.exe'),
+    [System.IO.Path]::Combine($ArtifactsDir, 'src', 'core', 'Release', 'TCMAB.dll'),
+    [System.IO.Path]::Combine($ArtifactsDir, 'src', 'loader', 'Release', 'tcmab-loader.exe'),
     [System.IO.Path]::Combine($DocsDir, 'README.md'),
     [System.IO.Path]::Combine($DocsDir, 'LICENSE')
 )
@@ -80,7 +80,7 @@ $wixArgs = @(
     '-d', "DocsDir=$DocsDir"
 )
 
-$settingsExe = [System.IO.Path]::Combine($SettingsDir, 'CopySAB.Settings.exe')
+$settingsExe = [System.IO.Path]::Combine($SettingsDir, 'TCMAB.Settings.exe')
 if (Test-Path $settingsExe -PathType Leaf) {
     Write-Host "Including WPF settings GUI: $settingsExe"
     $wixArgs += '-d'
@@ -88,11 +88,11 @@ if (Test-Path $settingsExe -PathType Leaf) {
     $wixArgs += '-d'
     $wixArgs += "SettingsDir=$SettingsDir"
 } else {
-    Write-Warning "CopySAB.Settings.exe not found at $settingsExe. The WPF GUI component will be omitted from this package."
+    Write-Warning "TCMAB.Settings.exe not found at $settingsExe. The WPF GUI component will be omitted from this package."
 }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$msiPath = Join-Path $OutDir 'CopySAB-0.1.0-x64.msi'
+$msiPath = Join-Path $OutDir 'TCMAB-0.1.0-x64.msi'
 
 $wixArgs += '-out'
 $wixArgs += $msiPath

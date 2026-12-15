@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 enum class UpdateStatus {
     NoUpdate,
@@ -33,4 +33,4 @@ struct UpdaterOptions {
 
 UpdateResult RunUpdateCycle(const UpdaterOptions& options);
 
-} // namespace copysab
+} // namespace tcmab

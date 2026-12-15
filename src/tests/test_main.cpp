@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
 
-TEST(CopySABSmoke, AlwaysTrue) {
+TEST(TCMABSmoke, AlwaysTrue) {
     EXPECT_TRUE(true);
 }

@@ -3,7 +3,7 @@
 #include <format>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 class Logger {
 public:
@@ -33,4 +33,4 @@ private:
     Logger() = default;
 };
 
-} // namespace copysab
+} // namespace tcmab

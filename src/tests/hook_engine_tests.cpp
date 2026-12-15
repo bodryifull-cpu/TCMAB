@@ -2,7 +2,7 @@
 
 #include "HookEngine.h"
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -57,4 +57,4 @@ TEST(HookEngine, DestructorRemovesAllHooks) {
     EXPECT_EQ(g_hookCallCount, 1);
 }
 
-} // namespace copysab
+} // namespace tcmab

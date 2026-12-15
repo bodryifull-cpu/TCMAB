@@ -9,7 +9,7 @@
 #include <cstring>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -368,4 +368,4 @@ void PipeServer::WorkerThread() {
     }
 }
 
-} // namespace copysab
+} // namespace tcmab

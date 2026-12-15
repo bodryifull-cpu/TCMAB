@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace copysab {
+namespace tcmab {
 
 struct AuthenticodeVerificationResult {
     bool success = false;
@@ -29,4 +29,4 @@ AuthenticodeVerificationResult VerifyAuthenticodeSignature(
     const std::wstring& filePath,
     const std::vector<std::string>& allowedThumbprints = {});
 
-} // namespace copysab
+} // namespace tcmab

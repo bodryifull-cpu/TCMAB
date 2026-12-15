@@ -10,9 +10,9 @@
 #include "PipeServer.h"
 #include "Watchdog.h"
 
-namespace copysab {
+namespace tcmab {
 
-inline constexpr const char* kCopySABVersion = "0.1.0";
+inline constexpr const char* kTCMABVersion = "0.1.0";
 
 class Loader {
 public:
@@ -62,4 +62,4 @@ private:
     bool started_ = false;
 };
 
-} // namespace copysab
+} // namespace tcmab

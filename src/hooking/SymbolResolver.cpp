@@ -3,7 +3,7 @@
 #include <dbghelp.h>
 #include <cstdio>
 
-namespace copysab {
+namespace tcmab {
 
 namespace {
 
@@ -190,4 +190,4 @@ uintptr_t SymbolResolver::Resolve(const std::string& symbolName) const {
     return static_cast<uintptr_t>(symbol->Address);
 }
 
-} // namespace copysab
+} // namespace tcmab

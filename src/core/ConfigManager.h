@@ -3,7 +3,7 @@
 #include <shared_mutex>
 #include <string>
 
-namespace copysab {
+namespace tcmab {
 
 struct ModuleConfig {
     bool enabled = true;
@@ -38,4 +38,4 @@ private:
     mutable std::shared_mutex mutex_;
 };
 
-} // namespace copysab
+} // namespace tcmab

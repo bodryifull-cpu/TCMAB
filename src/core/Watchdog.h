@@ -9,7 +9,7 @@
 
 #include <windows.h>
 
-namespace copysab {
+namespace tcmab {
 
 class Watchdog {
 public:
@@ -38,4 +38,4 @@ private:
     std::deque<std::chrono::system_clock::time_point> restartHistory_;
 };
 
-} // namespace copysab
+} // namespace tcmab

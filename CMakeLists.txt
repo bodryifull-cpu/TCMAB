@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(CopySAB
+project(TCMAB
     VERSION 0.1.0
     DESCRIPTION "Windows 11 classic context menu utility"
     LANGUAGES CXX C
@@ -15,10 +15,10 @@ add_compile_definitions(
     _UNICODE
 )
 
-option(COPYSAB_BUILD_TESTS "Build CopySAB unit tests" ON)
+option(TCMAB_BUILD_TESTS "Build TCMAB unit tests" ON)
 
 if(MSVC)
-    set(COPYSAB_WARNING_FLAGS /W4 /WX)
+    set(TCMAB_WARNING_FLAGS /W4 /WX)
     # Static CRT: the DLL must not depend on whatever MSVCP140 happens to
     # resolve inside explorer.exe (e.g. an outdated Office VFS copy).
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -46,7 +46,7 @@ add_library(minhook STATIC
 )
 target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 
-if(COPYSAB_BUILD_TESTS)
+if(TCMAB_BUILD_TESTS)
     FetchContent_Declare(
         googletest
         GIT_REPOSITORY https://github.com/google/googletest.git
@@ -64,6 +64,6 @@ add_subdirectory(src/updater)
 add_subdirectory(src/modules/explorer)
 add_subdirectory(src/loader)
 
-if(COPYSAB_BUILD_TESTS)
+if(TCMAB_BUILD_TESTS)
     add_subdirectory(src/tests)
 endif()

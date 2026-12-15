@@ -55,7 +55,7 @@ coverage/
 # Packaging
 installer/*.msi
 installer/*.wixpdb
-installer/publish/
+**/installer/publish/
 updater/*.update
 
 # .NET

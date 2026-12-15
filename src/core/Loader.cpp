@@ -1,10 +1,7 @@
 #include "Loader.h"
 
-#include "Logger.h"
-#include "StartMenuModule.h"
-#include "SymbolResolver.h"
-#include "TaskbarModule.h"
 #include "ExplorerModule.h"
+#include "Logger.h"
 
 #include <windows.h>
 
@@ -228,24 +225,6 @@ std::string GetWindowsBuildString() {
     return result;
 }
 
-TaskbarSettings ToModuleTaskbarSettings(const TaskbarConfig& config) {
-    TaskbarSettings settings;
-    settings.combineButtons = config.combineButtons;
-    settings.showLabels = config.showLabels;
-    settings.taskbarPosition = static_cast<int>(config.taskbarPosition);
-    settings.smallButtons = config.smallButtons;
-    settings.classicTray = config.classicTray;
-    return settings;
-}
-
-StartMenuSettings ToModuleStartMenuSettings(const ModuleConfig& config) {
-    StartMenuSettings settings;
-    settings.enabled = config.enabled;
-    settings.maxRecentItems = 10;
-    settings.interceptWinKey = true;
-    return settings;
-}
-
 ExplorerSettings DefaultExplorerSettings() {
     return ExplorerSettings{};
 }
@@ -279,32 +258,13 @@ bool Loader::Run() {
     }
 
     currentConfig_ = configManager_.Load();
-    for (size_t i = 0; i < modules_.size(); ++i) {
-        modules_[i].enabled = (i == 0 ? currentConfig_.taskbar.enabled :
-                               i == 1 ? currentConfig_.startMenu.enabled :
-                               currentConfig_.explorer.enabled);
-    }
-
-    if (modules_[static_cast<size_t>(Module::Taskbar)].enabled) {
-        if (InitializeTaskbarModule(hookEngine_, symbolResolver_, ToModuleTaskbarSettings(currentConfig_.taskbarConfig))) {
-            modules_[static_cast<size_t>(Module::Taskbar)].loaded = true;
-        }
-    }
-
-    if (modules_[static_cast<size_t>(Module::StartMenu)].enabled) {
-        if (InitializeStartMenuModule(hookEngine_, symbolResolver_, ToModuleStartMenuSettings(currentConfig_.startMenu))) {
-            modules_[static_cast<size_t>(Module::StartMenu)].loaded = true;
-        }
-    }
+    modules_[static_cast<size_t>(Module::Explorer)].enabled = currentConfig_.explorer.enabled;
 
     if (modules_[static_cast<size_t>(Module::Explorer)].enabled) {
-        if (InitializeExplorerModule(hookEngine_, symbolResolver_, DefaultExplorerSettings())) {
+        if (InitializeExplorerModule(DefaultExplorerSettings())) {
             modules_[static_cast<size_t>(Module::Explorer)].loaded = true;
         }
     }
-
-    ApplyTaskbarSettings(ToModuleTaskbarSettings(currentConfig_.taskbarConfig));
-    ApplyStartMenuSettings(hookEngine_, ToModuleStartMenuSettings(currentConfig_.startMenu));
 
     started_ = true;
     Logger::Info(L"CopySAB loader started");
@@ -326,19 +286,12 @@ void Loader::Stop() {
 
 void Loader::RemoveModules() {
     Logger::Info(L"Removing modules");
-    if (modules_[static_cast<size_t>(Module::Taskbar)].loaded) {
-        ShutdownTaskbarModule(hookEngine_);
-    }
-    if (modules_[static_cast<size_t>(Module::StartMenu)].loaded) {
-        ShutdownStartMenuModule(hookEngine_);
-    }
     if (modules_[static_cast<size_t>(Module::Explorer)].loaded) {
-        ShutdownExplorerModule(hookEngine_);
+        ShutdownExplorerModule();
     }
     for (ModuleState& state : modules_) {
         state.loaded = false;
     }
-    hookEngine_.RemoveAll();
 }
 
 void Loader::OnPipeMessage(const std::wstring& requestWide, std::wstring& responseWide) {
@@ -387,41 +340,15 @@ void Loader::HandleSetConfig(const std::string& id, const std::string& request, 
         return;
     }
 
-    const int position = static_cast<int>(config.taskbarConfig.taskbarPosition);
-    if (position < static_cast<int>(TaskbarPosition::Bottom) || position > static_cast<int>(TaskbarPosition::Right)) {
-        response = BuildErrorResponse(id, "SetConfigResponse", "VALIDATION_ERROR", "taskbar_position out of range");
-        return;
-    }
-
     configManager_.Save(config);
     currentConfig_ = config;
 
-    for (size_t i = 0; i < modules_.size(); ++i) {
-        modules_[i].enabled = (i == 0 ? config.taskbar.enabled :
-                               i == 1 ? config.startMenu.enabled :
-                               config.explorer.enabled);
-    }
-
-    ApplyTaskbarSettings(ToModuleTaskbarSettings(config.taskbarConfig));
-    ApplyStartMenuSettings(hookEngine_, ToModuleStartMenuSettings(config.startMenu));
-    modules_[static_cast<size_t>(Module::StartMenu)].loaded =
-        config.startMenu.enabled && IsStartMenuModuleActive();
+    modules_[static_cast<size_t>(Module::Explorer)].enabled = config.explorer.enabled;
 
     std::string applied = "[";
-    bool first = true;
-    auto append = [&](const std::string& name, bool enabled) {
-        if (!enabled) {
-            return;
-        }
-        if (!first) {
-            applied += ",";
-        }
-        applied += "\"" + name + "\"";
-        first = false;
-    };
-    append("taskbar", modules_[static_cast<size_t>(Module::Taskbar)].enabled);
-    append("startMenu", modules_[static_cast<size_t>(Module::StartMenu)].enabled);
-    append("explorer", modules_[static_cast<size_t>(Module::Explorer)].enabled);
+    if (modules_[static_cast<size_t>(Module::Explorer)].enabled) {
+        applied += "\"explorer\"";
+    }
     applied += "]";
 
     const std::string payload = "{\"appliedModules\":" + applied + ",\"rejectedKeys\":[]}";
@@ -478,45 +405,17 @@ void Loader::ToggleModule(Module module, bool enabled) {
 
     state.enabled = enabled;
     if (enabled && !state.loaded) {
-        switch (module) {
-        case Module::Taskbar:
-            if (InitializeTaskbarModule(hookEngine_, symbolResolver_, ToModuleTaskbarSettings(currentConfig_.taskbarConfig))) {
-                state.loaded = true;
-            }
-            break;
-        case Module::StartMenu:
-            if (InitializeStartMenuModule(hookEngine_, symbolResolver_, ToModuleStartMenuSettings(currentConfig_.startMenu))) {
-                state.loaded = true;
-            }
-            break;
-        case Module::Explorer:
-            if (InitializeExplorerModule(hookEngine_, symbolResolver_, DefaultExplorerSettings())) {
-                state.loaded = true;
-            }
-            break;
+        if (InitializeExplorerModule(DefaultExplorerSettings())) {
+            state.loaded = true;
         }
     } else if (!enabled && state.loaded) {
-        switch (module) {
-        case Module::Taskbar:
-            ShutdownTaskbarModule(hookEngine_);
-            break;
-        case Module::StartMenu:
-            ShutdownStartMenuModule(hookEngine_);
-            break;
-        case Module::Explorer:
-            ShutdownExplorerModule(hookEngine_);
-            break;
-        }
+        ShutdownExplorerModule();
         state.loaded = false;
     }
 }
 
 std::string Loader::ModuleName(Module module) {
     switch (module) {
-    case Module::Taskbar:
-        return "taskbar";
-    case Module::StartMenu:
-        return "startMenu";
     case Module::Explorer:
         return "explorer";
     }
@@ -534,12 +433,6 @@ std::string Loader::ModuleStateString(const ModuleState& state) {
 }
 
 std::optional<Loader::Module> Loader::ParseModuleName(const std::string& name) {
-    if (name == "taskbar") {
-        return Module::Taskbar;
-    }
-    if (name == "startMenu" || name == "start_menu") {
-        return Module::StartMenu;
-    }
     if (name == "explorer") {
         return Module::Explorer;
     }
@@ -548,17 +441,6 @@ std::optional<Loader::Module> Loader::ParseModuleName(const std::string& name) {
 
 std::string Loader::BuildConfigPayload(const AppConfig& config) const {
     std::string payload = "{\"config\":{";
-    payload += "\"taskbar\":{";
-    payload += "\"enabled\":" + BoolToString(config.taskbar.enabled) + ",";
-    payload += "\"combine_buttons\":" + BoolToString(config.taskbarConfig.combineButtons) + ",";
-    payload += "\"show_labels\":" + BoolToString(config.taskbarConfig.showLabels) + ",";
-    payload += "\"taskbar_position\":" + std::to_string(static_cast<int>(config.taskbarConfig.taskbarPosition)) + ",";
-    payload += "\"small_buttons\":" + BoolToString(config.taskbarConfig.smallButtons) + ",";
-    payload += "\"classic_tray\":" + BoolToString(config.taskbarConfig.classicTray);
-    payload += "},";
-    payload += "\"start_menu\":{";
-    payload += "\"enabled\":" + BoolToString(config.startMenu.enabled);
-    payload += "},";
     payload += "\"explorer\":{";
     payload += "\"enabled\":" + BoolToString(config.explorer.enabled);
     payload += "}";
@@ -581,21 +463,11 @@ std::string Loader::BuildStatusPayload() const {
     payload += "\"watchdogRestarts\":" + std::to_string(watchdog_.GetRestartCount()) + ",";
     payload += "\"modules\":{";
 
-    auto appendModule = [&](Module module, const ModuleState& state, bool last) {
-        const std::string name = ModuleName(module);
-        const std::string stateName = ModuleStateString(state);
-        payload += "\"" + name + "\":{";
-        payload += "\"enabled\":" + BoolToString(state.enabled) + ",";
-        payload += "\"state\":\"" + stateName + "\"";
-        payload += "}";
-        if (!last) {
-            payload += ",";
-        }
-    };
-
-    appendModule(Module::Taskbar, modules_[static_cast<size_t>(Module::Taskbar)], false);
-    appendModule(Module::StartMenu, modules_[static_cast<size_t>(Module::StartMenu)], false);
-    appendModule(Module::Explorer, modules_[static_cast<size_t>(Module::Explorer)], true);
+    const ModuleState& state = modules_[static_cast<size_t>(Module::Explorer)];
+    payload += "\"explorer\":{";
+    payload += "\"enabled\":" + BoolToString(state.enabled) + ",";
+    payload += "\"state\":\"" + ModuleStateString(state) + "\"";
+    payload += "}";
 
     payload += "}}";
     return payload;

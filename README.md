@@ -8,8 +8,8 @@
 
 CopySAB начинался как полный аналог StartAllBack (панель задач + меню Пуск + Проводник). После того как Windows 11 (build 26300+) получила встроенный перенос панели задач, продукт сфокусирован на одной фиче, которой в ОС нет: **классическом контекстном меню**.
 
-- Модули `taskbar` и `start_menu` в коде присутствуют и собираются, но **по умолчанию выключены** (`"enabled": false` в дефолтном конфиге). Они — экспериментальный каркас на случай возврата к ним.
-- По умолчанию активен только модуль `explorer`.
+- Модули `taskbar` и `start_menu` удалены из ядра и GUI. Их исходники сохранены в истории git; исследовательские заметки остались в `docs/research/` для любопытных.
+- Поддерживается только модуль `explorer`.
 
 ## Статус фич
 
@@ -19,11 +19,10 @@ CopySAB начинался как полный аналог StartAllBack (пан
 | Ядро: `Loader`, `Injector`, `PipeServer`, `Watchdog`, `Logger`, `ConfigManager` | ✅ Проверено вживую | IPC через `\\.\pipe\CopySAB_v1` (ACL, лимит фрейма 1 МБ) |
 | **Explorer: классическое контекстное меню** | ✅ Проверено вживую | Реестр `HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32`; требует перезапуск Explorer; отключение модуля откатывает ключ |
 | IPC `GetStatus` / `SetConfig` / `ModuleToggle` / `RestartExplorer` | ✅ Проверено вживую | `RestartExplorer` перезапускает Explorer через отдельный helper-процесс |
-| **Settings GUI** (WPF, .NET 8) | ✅ Собран | `src/settings/`, MVVM, 13 xunit-тестов; подключается к ядру по IPC |
+| **Settings GUI** (WPF, .NET 8) | ✅ Собран | `src/settings/`, MVVM, 10 xunit-тестов; подключается к ядру по IPC |
 | **Updater** | ✅ Собран | WinHTTP (только HTTPS), SHA-256 (BCrypt), проверка Authenticode (WinVerifyTrust), установка за feature flag |
 | **Installer** (WiX v4 MSI) | ✅ Собран | `src/installer/publish/CopySAB-0.1.0-x64.msi`, ICE-валидация, автозапуск через Active Setup |
 | Hook-движок (`HookEngine`, `SymbolResolver`, `PatternScanner`) | ✅ Работает | Обёртка MinHook + `dbghelp` + pattern-сканнер |
-| **Taskbar / Start Menu модули** | 🚧 Каркас, выключены по умолчанию | Детуры-заглушки; требуют реверса сигнатур под конкретный билд ОС |
 
 ## Требования
 
@@ -104,7 +103,7 @@ ctest --test-dir build -C Release --output-on-failure
 dotnet test src\settings\CopySAB.Settings.sln -c Release
 ```
 
-На текущий момент: **111** тестов C++ (googletest) и **13** тестов C# (xunit), все зелёные. Один тест `SymbolResolver.ResolveKnownKernel32Export` пропускается без доступа к символам ядра.
+Запускайте оба набора; C++-тесты отображают своё актуальное количество при выполнении `ctest`. Один тест `SymbolResolver.ResolveKnownKernel32Export` пропускается без доступа к символам ядра.
 
 ## Структура репозитория
 
@@ -124,14 +123,12 @@ dotnet test src\settings\CopySAB.Settings.sln -c Release
 │   ├── hooking/     # HookEngine (MinHook), SymbolResolver (dbghelp), PatternScanner
 │   ├── loader/      # copysab-loader CLI
 │   ├── modules/
-│   │   ├── taskbar/   # каркас (выключен по умолчанию)
-│   │   ├── startmenu/ # каркас: окно Win7-стиля, перехват Win (выключен по умолчанию)
-│   │   └── explorer/  # классическое контекстное меню (основная фича)
+│   │   └── explorer/  # классическое контекстное меню (единственная фича)
 │   ├── settings/    # WPF .NET 8 GUI + PipeClient
 │   ├── updater/     # проверка/загрузка обновлений (WinHTTP + SHA-256 + Authenticode)
 │   ├── installer/   # WiX v4 MSI
 │   └── tests/       # юнит-тесты googletest
-├── tools/           # testhost, pipe-client, symdump и другие утилиты исследования
+├── tools/           # testhost, pipe-client, get-crashes
 └── .kimi-code/      # Плагин ECC, не входит в сборку
 ```
 
@@ -141,17 +138,6 @@ dotnet test src\settings\CopySAB.Settings.sln -c Release
 
 ```json
 {
-  "taskbar": {
-    "enabled": false,
-    "combine_buttons": false,
-    "show_labels": true,
-    "taskbar_position": 0,
-    "small_buttons": false,
-    "classic_tray": false
-  },
-  "start_menu": {
-    "enabled": false
-  },
   "explorer": {
     "enabled": true
   }
@@ -159,7 +145,6 @@ dotnet test src\settings\CopySAB.Settings.sln -c Release
 ```
 
 - Изменения применяются через IPC (`SetConfig`) или GUI-настройщик, либо перезапуском `explorer.exe`.
-- `taskbar_position`: `0` — снизу, `1` — сверху, `2` — слева, `3` — справа (действует только если модуль taskbar включён; на современных билдах Windows 11 ОС игнорирует перенос панели через реестр).
 
 ## Связанная документация
 

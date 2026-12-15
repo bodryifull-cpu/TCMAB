@@ -27,17 +27,11 @@ set_target_properties(CopySAB PROPERTIES
 
 target_include_directories(CopySAB PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_SOURCE_DIR}/src/hooking
-    ${CMAKE_SOURCE_DIR}/src/modules/taskbar
     ${CMAKE_SOURCE_DIR}/src/modules/explorer
-    ${CMAKE_SOURCE_DIR}/src/modules/startmenu
 )
 
 target_link_libraries(CopySAB PRIVATE
     copysab_core
-    copysab_hooking
-    copysab_taskbar
-    copysab_startmenu
     copysab_explorer
     kernel32
     user32

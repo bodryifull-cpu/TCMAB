@@ -81,7 +81,11 @@ IPC используется для связи между GUI настроек (
   "success": true,
   "error": null,
   "payload": {
-    "config": { /* содержимое config.json */ }
+    "config": {
+      "explorer": {
+        "enabled": true
+      }
+    }
   }
 }
 ```
@@ -97,9 +101,7 @@ IPC используется для связи между GUI настроек (
   "type": "SetConfig",
   "payload": {
     "config": {
-      "taskbar": { "position": "top", "combine": false, "labels": true },
-      "startMenu": { "enabled": true, "style": "win7" },
-      "explorer": { "classicContextMenu": true, "ribbon": true }
+      "explorer": { "enabled": true }
     }
   }
 }
@@ -113,7 +115,7 @@ IPC используется для связи между GUI настроек (
   "success": true,
   "error": null,
   "payload": {
-    "appliedModules": ["taskbar", "startMenu"],
+    "appliedModules": ["explorer"],
     "rejectedKeys": []
   }
 }
@@ -142,10 +144,10 @@ IPC используется для связи между GUI настроек (
   "payload": {
     "coreVersion": "0.1.0",
     "windowsBuild": "22631.XXXX",
+    "uptimeSeconds": 123,
+    "watchdogRestarts": 0,
     "modules": {
-      "taskbar": { "enabled": true, "state": "active" },
-      "startMenu": { "enabled": true, "state": "active" },
-      "explorer": { "enabled": true, "state": "disabled", "lastError": "SYMBOL_NOT_FOUND" }
+      "explorer": { "enabled": true, "state": "active" }
     }
   }
 }
@@ -187,7 +189,7 @@ IPC используется для связи между GUI настроек (
 
 ### ModuleToggle
 
-Включение/выключение отдельного модуля.
+Включение/выключение модуля `explorer`.
 
 **Запрос:**
 ```json
@@ -195,7 +197,7 @@ IPC используется для связи между GUI настроек (
   "id": "...",
   "type": "ModuleToggle",
   "payload": {
-    "module": "taskbar",
+    "module": "explorer",
     "enabled": false
   }
 }
@@ -209,7 +211,7 @@ IPC используется для связи между GUI настроек (
   "success": true,
   "error": null,
   "payload": {
-    "module": "taskbar",
+    "module": "explorer",
     "enabled": false,
     "state": "disabled"
   }
@@ -226,8 +228,8 @@ IPC используется для связи между GUI настроек (
 | `INVALID_REQUEST` | Некорректный JSON или отсутствует поле | Невалидный запрос |
 | `VALIDATION_ERROR` | Конфиг не прошёл валидацию | `SetConfig` с неподдерживаемыми значениями |
 | `MODULE_NOT_FOUND` | Указанный модуль не существует | `ModuleToggle` с неверным именем |
-| `SYMBOL_NOT_FOUND` | Символ не найден | Модуль не смог разрешить адрес |
-| `HOOK_FAILED` | Не удалось установить хук | Ошибка MinHook |
+| `SYMBOL_NOT_FOUND` | Символ не найден | Устаревший; hook-движок больше не используется в продакшене |
+| `HOOK_FAILED` | Не удалось установить хук | Устаревший; hook-движок больше не используется в продакшене |
 | `ACCESS_DENIED` | Недостаточно прав | ACL pipe отклонил соединение |
 | `INTERNAL_ERROR` | Внутренняя ошибка ядра | Неизвестная ошибка |
 
@@ -235,8 +237,8 @@ IPC используется для связи между GUI настроек (
 
 ```json
 {
-  "code": "SYMBOL_NOT_FOUND",
-  "message": "Symbol ?SetPosition@CTray@@... not found in explorer.exe",
+  "code": "MODULE_NOT_FOUND",
+  "message": "module not found",
   "module": "taskbar"
 }
 ```

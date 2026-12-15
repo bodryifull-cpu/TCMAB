@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 
 project(CopySAB
     VERSION 0.1.0
-    DESCRIPTION "Windows 11/10 customization utility (classic taskbar, start menu, explorer)"
+    DESCRIPTION "Windows 11 classic context menu utility"
     LANGUAGES CXX C
 )
 
@@ -61,8 +61,6 @@ endif()
 add_subdirectory(src/hooking)
 add_subdirectory(src/core)
 add_subdirectory(src/updater)
-add_subdirectory(src/modules/taskbar)
-add_subdirectory(src/modules/startmenu)
 add_subdirectory(src/modules/explorer)
 add_subdirectory(src/loader)
 

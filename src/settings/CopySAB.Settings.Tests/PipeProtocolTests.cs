@@ -9,13 +9,15 @@ namespace CopySAB.Settings.Tests;
 
 public class PipeProtocolTests : IDisposable
 {
+    private readonly string _pipeName;
     private readonly NamedPipeServerStream _server;
     private readonly PipeClient _client;
 
     public PipeProtocolTests()
     {
-        _server = new NamedPipeServerStream("CopySAB_v1", PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-        _client = new PipeClient();
+        _pipeName = $"CopySAB_test_{Guid.NewGuid():N}";
+        _server = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        _client = new PipeClient(_pipeName);
     }
 
     public void Dispose()
@@ -29,16 +31,6 @@ public class PipeProtocolTests : IDisposable
     {
         var expectedConfig = new Config
         {
-            Taskbar = new TaskbarConfig
-            {
-                Enabled = true,
-                CombineButtons = false,
-                ShowLabels = true,
-                TaskbarPosition = 1,
-                SmallButtons = false,
-                ClassicTray = true,
-            },
-            StartMenu = new StartMenuConfig { Enabled = true },
             Explorer = new ExplorerConfig { Enabled = true },
         };
 
@@ -58,8 +50,7 @@ public class PipeProtocolTests : IDisposable
         var config = await _client.GetConfigAsync();
 
         Assert.NotNull(config);
-        Assert.Equal(expectedConfig.Taskbar.TaskbarPosition, config.Taskbar.TaskbarPosition);
-        Assert.Equal(expectedConfig.Taskbar.ClassicTray, config.Taskbar.ClassicTray);
+        Assert.Equal(expectedConfig.Explorer.Enabled, config.Explorer.Enabled);
 
         await serverTask;
     }
@@ -69,8 +60,7 @@ public class PipeProtocolTests : IDisposable
     {
         var config = new Config
         {
-            Taskbar = new TaskbarConfig { CombineButtons = true },
-            StartMenu = new StartMenuConfig { Enabled = false },
+            Explorer = new ExplorerConfig { Enabled = false },
         };
 
         var serverTask = RunServerAsync(async request =>
@@ -81,7 +71,7 @@ public class PipeProtocolTests : IDisposable
                 Id = request.Id,
                 Type = "SetConfigResponse",
                 Success = true,
-                Payload = new { appliedModules = new[] { "taskbar" }, rejectedKeys = Array.Empty<string>() },
+                Payload = new { appliedModules = new[] { "explorer" }, rejectedKeys = Array.Empty<string>() },
             };
             await WriteResponseAsync(response);
         });
@@ -137,12 +127,12 @@ public class PipeProtocolTests : IDisposable
                 Id = request.Id,
                 Type = "ModuleToggleResponse",
                 Success = true,
-                Payload = new { module = "taskbar", enabled = false, state = "disabled" },
+                Payload = new { module = "explorer", enabled = false, state = "disabled" },
             };
             await WriteResponseAsync(response);
         });
 
-        var result = await _client.ModuleToggleAsync("taskbar", false);
+        var result = await _client.ModuleToggleAsync("explorer", false);
 
         Assert.True(result);
         await serverTask;

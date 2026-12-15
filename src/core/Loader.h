@@ -7,9 +7,7 @@
 #include <string>
 
 #include "ConfigManager.h"
-#include "HookEngine.h"
 #include "PipeServer.h"
-#include "SymbolResolver.h"
 #include "Watchdog.h"
 
 namespace copysab {
@@ -23,8 +21,6 @@ public:
 
 private:
     enum class Module {
-        Taskbar,
-        StartMenu,
         Explorer,
     };
 
@@ -59,10 +55,8 @@ private:
     std::atomic<bool> running_ = false;
     PipeServer pipeServer_;
     Watchdog watchdog_;
-    HookEngine hookEngine_;
-    SymbolResolver symbolResolver_;
     ConfigManager configManager_;
-    std::array<ModuleState, 3> modules_{};
+    std::array<ModuleState, 1> modules_{};
     AppConfig currentConfig_;
     std::chrono::steady_clock::time_point startTime_;
     bool started_ = false;

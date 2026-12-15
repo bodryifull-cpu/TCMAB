@@ -8,7 +8,6 @@ namespace CopySAB.Settings.Services;
 
 public sealed class PipeClient : IPipeClient, IDisposable
 {
-    private const string PipeName = "CopySAB_v1";
     private const int ConnectTimeoutMs = 3000;
     private const int MaxMessageSize = 64 * 1024;
 
@@ -24,10 +23,16 @@ public sealed class PipeClient : IPipeClient, IDisposable
     };
 
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly string _pipeName;
     private NamedPipeClientStream? _stream;
 
     public ConnectionState State { get; private set; } = ConnectionState.Unknown;
     public string? LastError { get; private set; }
+
+    public PipeClient(string pipeName = "CopySAB_v1")
+    {
+        _pipeName = pipeName;
+    }
 
     public static string ConfigToJson(Config config) => JsonSerializer.Serialize(config, ConfigOptions);
 
@@ -183,7 +188,7 @@ public sealed class PipeClient : IPipeClient, IDisposable
             return _stream;
 
         _stream?.Dispose();
-        _stream = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        _stream = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
 
         try
         {

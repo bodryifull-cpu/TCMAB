@@ -8,40 +8,19 @@ namespace CopySAB.Settings.Tests;
 public class ConfigSerializationTests
 {
     [Fact]
-    public void Config_RoundTrip_Preserves_SnakeCase()
+    public void Config_RoundTrip_Preserves_Explorer()
     {
         var config = new Config
         {
-            Taskbar = new TaskbarConfig
-            {
-                Enabled = true,
-                CombineButtons = false,
-                ShowLabels = true,
-                TaskbarPosition = 2,
-                SmallButtons = true,
-                ClassicTray = false,
-            },
-            StartMenu = new StartMenuConfig { Enabled = true },
             Explorer = new ExplorerConfig { Enabled = false },
         };
 
         var json = PipeClient.ConfigToJson(config);
-        Assert.Contains("\"combine_buttons\":false", json);
-        Assert.Contains("\"show_labels\":true", json);
-        Assert.Contains("\"taskbar_position\":2", json);
-        Assert.Contains("\"small_buttons\":true", json);
-        Assert.Contains("\"classic_tray\":false", json);
-        Assert.Contains("\"start_menu\"", json);
+        Assert.Contains("\"explorer\"", json);
         Assert.Contains("\"enabled\":false", json);
 
         var roundTrip = PipeClient.JsonToConfig(json);
         Assert.NotNull(roundTrip);
-        Assert.Equal(config.Taskbar.CombineButtons, roundTrip.Taskbar.CombineButtons);
-        Assert.Equal(config.Taskbar.ShowLabels, roundTrip.Taskbar.ShowLabels);
-        Assert.Equal(config.Taskbar.TaskbarPosition, roundTrip.Taskbar.TaskbarPosition);
-        Assert.Equal(config.Taskbar.SmallButtons, roundTrip.Taskbar.SmallButtons);
-        Assert.Equal(config.Taskbar.ClassicTray, roundTrip.Taskbar.ClassicTray);
-        Assert.Equal(config.StartMenu.Enabled, roundTrip.StartMenu.Enabled);
         Assert.Equal(config.Explorer.Enabled, roundTrip.Explorer.Enabled);
     }
 
@@ -50,13 +29,6 @@ public class ConfigSerializationTests
     {
         var config = new Config();
 
-        Assert.True(config.Taskbar.Enabled);
-        Assert.False(config.Taskbar.CombineButtons);
-        Assert.True(config.Taskbar.ShowLabels);
-        Assert.Equal(0, config.Taskbar.TaskbarPosition);
-        Assert.False(config.Taskbar.SmallButtons);
-        Assert.False(config.Taskbar.ClassicTray);
-        Assert.True(config.StartMenu.Enabled);
         Assert.True(config.Explorer.Enabled);
     }
 

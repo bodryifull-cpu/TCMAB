@@ -18,8 +18,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     {
         _pipeClient = pipeClient;
 
-        Taskbar = new TaskbarViewModel(_config.Taskbar, OnConfigChanged);
-        StartMenu = new StartMenuViewModel(_config.StartMenu, OnConfigChanged);
         Explorer = new ExplorerViewModel(_config.Explorer, OnConfigChanged);
 
         ApplyCommand = new RelayCommand(_ => _ = ApplyAsync(), _ => IsDirty && !IsBusy && IsCoreAvailable);
@@ -29,8 +27,6 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         _ = RefreshAsync();
     }
 
-    public TaskbarViewModel Taskbar { get; private set; }
-    public StartMenuViewModel StartMenu { get; private set; }
     public ExplorerViewModel Explorer { get; private set; }
 
     public RelayCommand ApplyCommand { get; }
@@ -144,13 +140,9 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             if (config is not null)
             {
                 _config = config;
-                Taskbar = new TaskbarViewModel(_config.Taskbar, OnConfigChanged);
-                StartMenu = new StartMenuViewModel(_config.StartMenu, OnConfigChanged);
                 Explorer = new ExplorerViewModel(_config.Explorer, OnConfigChanged);
                 IsCoreAvailable = true;
                 IsDirty = false;
-                OnPropertyChanged(nameof(Taskbar));
-                OnPropertyChanged(nameof(StartMenu));
                 OnPropertyChanged(nameof(Explorer));
             }
             else

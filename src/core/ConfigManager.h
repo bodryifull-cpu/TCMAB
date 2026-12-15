@@ -5,30 +5,12 @@
 
 namespace copysab {
 
-enum class TaskbarPosition {
-    Bottom = 0,
-    Top = 1,
-    Left = 2,
-    Right = 3,
-};
-
-struct TaskbarConfig {
-    bool combineButtons = false;
-    bool showLabels = true;
-    TaskbarPosition taskbarPosition = TaskbarPosition::Bottom;
-    bool smallButtons = false;
-    bool classicTray = false;
-};
-
 struct ModuleConfig {
     bool enabled = true;
 };
 
 struct AppConfig {
-    ModuleConfig taskbar{false};
-    ModuleConfig startMenu{false};
     ModuleConfig explorer{true};
-    TaskbarConfig taskbarConfig;
 };
 
 class ConfigManager {
@@ -45,6 +27,7 @@ public:
 
     // Parse a JSON payload into an AppConfig. Returns true if the JSON is
     // structurally valid; invalid fields fall back to their defaults.
+    // Legacy keys (taskbar, start_menu, etc.) are ignored.
     static bool TryParse(const std::string& json, AppConfig& out);
 
 private:

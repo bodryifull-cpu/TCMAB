@@ -13,17 +13,6 @@ namespace copysab {
 namespace {
 
 constexpr const char* kDefaultConfig = R"({
-  "taskbar": {
-    "enabled": false,
-    "combine_buttons": false,
-    "show_labels": true,
-    "taskbar_position": 0,
-    "small_buttons": false,
-    "classic_tray": false
-  },
-  "start_menu": {
-    "enabled": false
-  },
   "explorer": {
     "enabled": true
   }
@@ -157,59 +146,12 @@ bool ExtractBoolValue(const std::string& json, const std::string& key, bool defa
     return defaultValue;
 }
 
-int ExtractIntValue(const std::string& json, const std::string& key, int defaultValue) {
-    const std::string pattern = "\"" + key + "\"";
-    size_t pos = json.find(pattern);
-    if (pos == std::string::npos) {
-        return defaultValue;
-    }
-    pos += pattern.size();
-    while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos]))) {
-        ++pos;
-    }
-    if (pos >= json.size() || json[pos] != ':') {
-        return defaultValue;
-    }
-    ++pos;
-    while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos]))) {
-        ++pos;
-    }
-
-    const bool negative = pos < json.size() && json[pos] == '-';
-    if (negative) {
-        ++pos;
-    }
-
-    int value = 0;
-    bool hasDigit = false;
-    while (pos < json.size() && std::isdigit(static_cast<unsigned char>(json[pos]))) {
-        hasDigit = true;
-        value = value * 10 + (json[pos] - '0');
-        ++pos;
-    }
-    if (!hasDigit) {
-        return defaultValue;
-    }
-    return negative ? -value : value;
-}
-
 std::string BoolToString(bool value) {
     return value ? "true" : "false";
 }
 
 std::string ConfigToJson(const AppConfig& config) {
     std::string json = "{\n";
-    json += "  \"taskbar\": {\n";
-    json += "    \"enabled\": " + BoolToString(config.taskbar.enabled) + ",\n";
-    json += "    \"combine_buttons\": " + BoolToString(config.taskbarConfig.combineButtons) + ",\n";
-    json += "    \"show_labels\": " + BoolToString(config.taskbarConfig.showLabels) + ",\n";
-    json += "    \"taskbar_position\": " + std::to_string(static_cast<int>(config.taskbarConfig.taskbarPosition)) + ",\n";
-    json += "    \"small_buttons\": " + BoolToString(config.taskbarConfig.smallButtons) + ",\n";
-    json += "    \"classic_tray\": " + BoolToString(config.taskbarConfig.classicTray) + "\n";
-    json += "  },\n";
-    json += "  \"start_menu\": {\n";
-    json += "    \"enabled\": " + BoolToString(config.startMenu.enabled) + "\n";
-    json += "  },\n";
     json += "  \"explorer\": {\n";
     json += "    \"enabled\": " + BoolToString(config.explorer.enabled) + "\n";
     json += "  }\n";
@@ -260,22 +202,8 @@ void ConfigManager::Save(const AppConfig& config) {
 bool ConfigManager::TryParse(const std::string& json, AppConfig& out) {
     out = AppConfig{};
 
-    const std::string taskbar = ExtractObjectValue(json, "taskbar");
-    out.taskbar.enabled = ExtractBoolValue(taskbar, "enabled", false);
-    out.taskbarConfig.combineButtons = ExtractBoolValue(taskbar, "combine_buttons", false);
-    out.taskbarConfig.showLabels = ExtractBoolValue(taskbar, "show_labels", true);
-
-    const int position = ExtractIntValue(taskbar, "taskbar_position", 0);
-    if (position >= static_cast<int>(TaskbarPosition::Bottom) &&
-        position <= static_cast<int>(TaskbarPosition::Right)) {
-        out.taskbarConfig.taskbarPosition = static_cast<TaskbarPosition>(position);
-    }
-
-    out.taskbarConfig.smallButtons = ExtractBoolValue(taskbar, "small_buttons", false);
-    out.taskbarConfig.classicTray = ExtractBoolValue(taskbar, "classic_tray", false);
-
-    const std::string startMenu = ExtractObjectValue(json, "start_menu");
-    out.startMenu.enabled = ExtractBoolValue(startMenu, "enabled", false);
+    // Legacy keys (taskbar, start_menu, taskbar_position, etc.) are silently
+    // ignored so older configuration files keep working.
 
     const std::string explorer = ExtractObjectValue(json, "explorer");
     out.explorer.enabled = ExtractBoolValue(explorer, "enabled", true);

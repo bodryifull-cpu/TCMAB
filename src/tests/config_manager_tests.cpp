@@ -45,13 +45,6 @@ TEST_F(ConfigManagerTest, DefaultConfigIsReturnedAndPersisted) {
     ConfigManager manager(path_);
     const AppConfig config = manager.Load();
 
-    EXPECT_FALSE(config.taskbar.enabled);
-    EXPECT_FALSE(config.taskbarConfig.combineButtons);
-    EXPECT_TRUE(config.taskbarConfig.showLabels);
-    EXPECT_EQ(config.taskbarConfig.taskbarPosition, TaskbarPosition::Bottom);
-    EXPECT_FALSE(config.taskbarConfig.smallButtons);
-    EXPECT_FALSE(config.taskbarConfig.classicTray);
-    EXPECT_FALSE(config.startMenu.enabled);
     EXPECT_TRUE(config.explorer.enabled);
 
     EXPECT_TRUE(std::filesystem::exists(path_));
@@ -61,25 +54,11 @@ TEST_F(ConfigManagerTest, RoundTripPreservesValues) {
     ConfigManager manager(path_);
 
     AppConfig original;
-    original.taskbar.enabled = false;
-    original.taskbarConfig.combineButtons = true;
-    original.taskbarConfig.showLabels = false;
-    original.taskbarConfig.taskbarPosition = TaskbarPosition::Top;
-    original.taskbarConfig.smallButtons = true;
-    original.taskbarConfig.classicTray = true;
-    original.startMenu.enabled = false;
     original.explorer.enabled = false;
 
     manager.Save(original);
     const AppConfig loaded = manager.Load();
 
-    EXPECT_EQ(loaded.taskbar.enabled, original.taskbar.enabled);
-    EXPECT_EQ(loaded.taskbarConfig.combineButtons, original.taskbarConfig.combineButtons);
-    EXPECT_EQ(loaded.taskbarConfig.showLabels, original.taskbarConfig.showLabels);
-    EXPECT_EQ(loaded.taskbarConfig.taskbarPosition, original.taskbarConfig.taskbarPosition);
-    EXPECT_EQ(loaded.taskbarConfig.smallButtons, original.taskbarConfig.smallButtons);
-    EXPECT_EQ(loaded.taskbarConfig.classicTray, original.taskbarConfig.classicTray);
-    EXPECT_EQ(loaded.startMenu.enabled, original.startMenu.enabled);
     EXPECT_EQ(loaded.explorer.enabled, original.explorer.enabled);
 }
 
@@ -89,18 +68,31 @@ TEST_F(ConfigManagerTest, InvalidJsonFallsBackToDefaults) {
     ConfigManager manager(path_);
     const AppConfig config = manager.Load();
 
-    EXPECT_EQ(config.taskbarConfig.taskbarPosition, TaskbarPosition::Bottom);
-    EXPECT_FALSE(config.startMenu.enabled);
+    EXPECT_TRUE(config.explorer.enabled);
 }
 
-TEST_F(ConfigManagerTest, InvalidTaskbarPositionFallsBackToDefault) {
-    WriteUtf8File(path_, R"({"taskbar":{"enabled":true,"taskbar_position":7}})");
+TEST_F(ConfigManagerTest, LegacyKeysAreIgnored) {
+    WriteUtf8File(path_, R"({
+        "taskbar": {
+            "enabled": true,
+            "combine_buttons": true,
+            "show_labels": false,
+            "taskbar_position": 1,
+            "small_buttons": true,
+            "classic_tray": true
+        },
+        "start_menu": {
+            "enabled": true
+        },
+        "explorer": {
+            "enabled": false
+        }
+    })");
 
     ConfigManager manager(path_);
     const AppConfig config = manager.Load();
 
-    EXPECT_EQ(config.taskbarConfig.taskbarPosition, TaskbarPosition::Bottom);
-    EXPECT_TRUE(config.taskbar.enabled);
+    EXPECT_FALSE(config.explorer.enabled);
 }
 
 TEST_F(ConfigManagerTest, ThreadSafetySmoke) {
@@ -114,8 +106,7 @@ TEST_F(ConfigManagerTest, ThreadSafetySmoke) {
         threads.emplace_back([&]() {
             for (int j = 0; j < 100; ++j) {
                 const AppConfig config = manager.Load();
-                const int position = static_cast<int>(config.taskbarConfig.taskbarPosition);
-                if (position < 0 || position > 3) {
+                if (config.explorer.enabled != true && config.explorer.enabled != false) {
                     failed = true;
                 }
             }
@@ -125,8 +116,7 @@ TEST_F(ConfigManagerTest, ThreadSafetySmoke) {
     threads.emplace_back([&]() {
         for (int j = 0; j < 100; ++j) {
             AppConfig config = manager.Load();
-            config.taskbarConfig.showLabels = !config.taskbarConfig.showLabels;
-            config.taskbarConfig.smallButtons = !config.taskbarConfig.smallButtons;
+            config.explorer.enabled = !config.explorer.enabled;
             manager.Save(config);
         }
     });

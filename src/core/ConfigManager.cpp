@@ -14,7 +14,7 @@ namespace {
 
 constexpr const char* kDefaultConfig = R"({
   "taskbar": {
-    "enabled": true,
+    "enabled": false,
     "combine_buttons": false,
     "show_labels": true,
     "taskbar_position": 0,
@@ -22,7 +22,7 @@ constexpr const char* kDefaultConfig = R"({
     "classic_tray": false
   },
   "start_menu": {
-    "enabled": true
+    "enabled": false
   },
   "explorer": {
     "enabled": true
@@ -261,7 +261,7 @@ bool ConfigManager::TryParse(const std::string& json, AppConfig& out) {
     out = AppConfig{};
 
     const std::string taskbar = ExtractObjectValue(json, "taskbar");
-    out.taskbar.enabled = ExtractBoolValue(taskbar, "enabled", true);
+    out.taskbar.enabled = ExtractBoolValue(taskbar, "enabled", false);
     out.taskbarConfig.combineButtons = ExtractBoolValue(taskbar, "combine_buttons", false);
     out.taskbarConfig.showLabels = ExtractBoolValue(taskbar, "show_labels", true);
 
@@ -275,7 +275,7 @@ bool ConfigManager::TryParse(const std::string& json, AppConfig& out) {
     out.taskbarConfig.classicTray = ExtractBoolValue(taskbar, "classic_tray", false);
 
     const std::string startMenu = ExtractObjectValue(json, "start_menu");
-    out.startMenu.enabled = ExtractBoolValue(startMenu, "enabled", true);
+    out.startMenu.enabled = ExtractBoolValue(startMenu, "enabled", false);
 
     const std::string explorer = ExtractObjectValue(json, "explorer");
     out.explorer.enabled = ExtractBoolValue(explorer, "enabled", true);

@@ -25,9 +25,9 @@ struct ModuleConfig {
 };
 
 struct AppConfig {
-    ModuleConfig taskbar;
-    ModuleConfig startMenu;
-    ModuleConfig explorer;
+    ModuleConfig taskbar{false};
+    ModuleConfig startMenu{false};
+    ModuleConfig explorer{true};
     TaskbarConfig taskbarConfig;
 };
 

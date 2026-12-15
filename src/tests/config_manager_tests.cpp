@@ -45,13 +45,13 @@ TEST_F(ConfigManagerTest, DefaultConfigIsReturnedAndPersisted) {
     ConfigManager manager(path_);
     const AppConfig config = manager.Load();
 
-    EXPECT_TRUE(config.taskbar.enabled);
+    EXPECT_FALSE(config.taskbar.enabled);
     EXPECT_FALSE(config.taskbarConfig.combineButtons);
     EXPECT_TRUE(config.taskbarConfig.showLabels);
     EXPECT_EQ(config.taskbarConfig.taskbarPosition, TaskbarPosition::Bottom);
     EXPECT_FALSE(config.taskbarConfig.smallButtons);
     EXPECT_FALSE(config.taskbarConfig.classicTray);
-    EXPECT_TRUE(config.startMenu.enabled);
+    EXPECT_FALSE(config.startMenu.enabled);
     EXPECT_TRUE(config.explorer.enabled);
 
     EXPECT_TRUE(std::filesystem::exists(path_));
@@ -90,7 +90,7 @@ TEST_F(ConfigManagerTest, InvalidJsonFallsBackToDefaults) {
     const AppConfig config = manager.Load();
 
     EXPECT_EQ(config.taskbarConfig.taskbarPosition, TaskbarPosition::Bottom);
-    EXPECT_TRUE(config.startMenu.enabled);
+    EXPECT_FALSE(config.startMenu.enabled);
 }
 
 TEST_F(ConfigManagerTest, InvalidTaskbarPositionFallsBackToDefault) {

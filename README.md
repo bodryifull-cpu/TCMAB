@@ -1,39 +1,37 @@
 # CopySAB
 
-Аналог StartAllBack — утилита кастомизации Windows 11/10, возвращающая классический вид панели задач, меню «Пуск» и Проводника.
+Лёгкая утилита для Windows 11, возвращающая **классическое контекстное меню Проводника** (как в Windows 10 — без «Показать дополнительные параметры»).
 
-> **Актуально на:** 2026-12-14. Этот README отражает состояние кода, а не планы.
+> **Актуально на:** 2026-12-15. Этот README отражает состояние кода, а не планы.
+
+## Скоуп продукта
+
+CopySAB начинался как полный аналог StartAllBack (панель задач + меню Пуск + Проводник). После того как Windows 11 (build 26300+) получила встроенный перенос панели задач, продукт сфокусирован на одной фиче, которой в ОС нет: **классическом контекстном меню**.
+
+- Модули `taskbar` и `start_menu` в коде присутствуют и собираются, но **по умолчанию выключены** (`"enabled": false` в дефолтном конфиге). Они — экспериментальный каркас на случай возврата к ним.
+- По умолчанию активен только модуль `explorer`.
 
 ## Статус фич
 
 | Фича | Статус | Примечание |
 |------|--------|------------|
-| Инжекция `CopySAB.dll` в `explorer.exe` + `copysab-loader` CLI | ✅ Работает | Команды: `run`, `stop`, `status`, `install`, `uninstall` |
-| Ядро: `Loader`, `Injector`, `PipeServer`, `Watchdog`, `Logger`, `ConfigManager` | ✅ Работает | IPC через `\\.\pipe\CopySAB_v1` |
+| Инжекция `CopySAB.dll` в `explorer.exe` + `copysab-loader` CLI | ✅ Проверено вживую | Команды: `run`, `stop`, `status`, `install`, `uninstall`; инъекция ограничена доверенными путями |
+| Ядро: `Loader`, `Injector`, `PipeServer`, `Watchdog`, `Logger`, `ConfigManager` | ✅ Проверено вживую | IPC через `\\.\pipe\CopySAB_v1` (ACL, лимит фрейма 1 МБ) |
+| **Explorer: классическое контекстное меню** | ✅ Проверено вживую | Реестр `HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32`; требует перезапуск Explorer; отключение модуля откатывает ключ |
+| IPC `GetStatus` / `SetConfig` / `ModuleToggle` / `RestartExplorer` | ✅ Проверено вживую | `RestartExplorer` перезапускает Explorer через отдельный helper-процесс |
+| **Settings GUI** (WPF, .NET 8) | ✅ Собран | `src/settings/`, MVVM, 13 xunit-тестов; подключается к ядру по IPC |
+| **Updater** | ✅ Собран | WinHTTP (только HTTPS), SHA-256 (BCrypt), проверка Authenticode (WinVerifyTrust), установка за feature flag |
+| **Installer** (WiX v4 MSI) | ✅ Собран | `src/installer/publish/CopySAB-0.1.0-x64.msi`, ICE-валидация, автозапуск через Active Setup |
 | Hook-движок (`HookEngine`, `SymbolResolver`, `PatternScanner`) | ✅ Работает | Обёртка MinHook + `dbghelp` + pattern-сканнер |
-| **Taskbar:** позиция панели через `StuckRects3` | ✅ Работает | Записывает байт позиции в реестр |
-| **Taskbar:** DPI-метрики | ✅ Работает | `TaskbarMetrics` с масштабированием |
-| **Taskbar:** `HookSpec`-каркас | 🚧 Каркас | Разрешение символов + fallback на pattern |
-| **Taskbar:** `combineButtons`, `showLabels`, `smallButtons`, `classicTray` | 🚧 Заглушки | Детуры установлены, но пропускают вызовы без изменений; pattern'ы — placeholder'ы |
-| **Start Menu:** окно в стиле Win7 | ✅ Работает | Собственный `HWND` с GDI-рендерингом, тёмная/светлая тема |
-| **Start Menu:** перехват клавиши Win | ✅ Работает | `WH_KEYBOARD_LL` + конечный автомат; одиночное нажатие открывает/закрывает меню |
-| **Start Menu:** JumpList / Recent | ✅ Работает | Читает `.lnk` из `Start Menu\Programs` и `%AppData%\Microsoft\Windows\Recent` |
-| **Start Menu:** Search | ✅ Работает | Индекс по `CSIDL_PROGRAMS` / `CSIDL_COMMON_PROGRAMS` |
-| **Start Menu:** PowerActions | ✅ Работает | Shutdown, Restart, Sleep, Lock, LogOff |
-| **Start Menu:** клик по кнопке Пуск | ⬜ Не реализован | Открывается стоковое XAML-меню Windows 11 |
-| **Explorer:** классическое контекстное меню | ✅ Работает | Через реестр `CLSID {86ca1aa0-34aa-4e8b-a509-50c905bae2a2}` |
-| **Explorer:** hook-контекстное меню | 🚧 Заглушка | Символы не установлены, детур — stub |
-| **Explorer:** классический ribbon | 🚧 Заглушка | Не реализован |
-| **Settings GUI** (WPF, .NET 8) | 🚧 В разработке | Проект `src/settings/`, IPC-клиент `PipeClient` готов, не собирается CMake |
-| **Updater** | 🚧 В разработке | Только парсинг SemVer (`VersionCompare`); манифест/скачивание/применение — не реализованы |
-| **Installer** (WiX) | ⬜ План | Только `src/installer/README.md` |
+| **Taskbar / Start Menu модули** | 🚧 Каркас, выключены по умолчанию | Детуры-заглушки; требуют реверса сигнатур под конкретный билд ОС |
 
 ## Требования
 
 - Windows 10/11 x64.
-- Visual Studio 2022 с workload **Desktop development with C++**.
+- Visual Studio 2022 (Build Tools достаточно) с workload **Desktop development with C++**.
 - CMake 3.24+.
-- .NET 8 SDK — если хотите собрать WPF-приложение настроек (`src/settings`).
+- .NET 8 SDK — для сборки WPF-приложения настроек (`src/settings`).
+- WiX v4 (`dotnet tool install -g wix`) — для сборки MSI.
 - Права администратора для инжекции в `explorer.exe` и изменений реестра.
 
 ## Сборка
@@ -42,13 +40,6 @@
 
 ```cmd
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-```
-
-Чтобы не собирать тесты:
-
-```cmd
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCOPYSAB_BUILD_TESTS=OFF
 cmake --build build --config Release
 ```
 
@@ -63,43 +54,37 @@ cmake --build build --config Release
 dotnet build src\settings\CopySAB.Settings.sln -c Release
 ```
 
-> Проект настроек **не входит** в CMake-сборку и находится в активной разработке.
+### MSI-установщик
 
-### Updater
+```cmd
+src\installer\build.cmd
+```
 
-`src/updater/` содержит `CMakeLists.txt`, но не подключён к корневой сборке. На текущий момент реализован только `VersionCompare.cpp` (парсинг SemVer); остальные исходники из `CMakeLists.txt` отсутствуют.
+Собирает `src\installer\publish\CopySAB-0.1.0-x64.msi` из Release-артефактов (WPF GUI включается автоматически, если собран).
 
 ## Запуск на живой системе
 
-> ⚠️ **Предупреждение:** CopySAB модифицирует `explorer.exe` и реестр Windows. Перед тестами на реальной машине сохраните работу. Рекомендуется запускать в изолированной виртуальной машине со снапшотом.
+> ⚠️ **Предупреждение:** CopySAB модифицирует `explorer.exe` и реестр Windows. Перед тестами на реальной машине сохраните работу.
 
 1. Соберите проект (`Release`).
-2. Откройте **командную строку от имени администратора**.
-3. Перейдите в каталог с артефактами:
-
-```cmd
-cd build\src\loader\Release
-```
-
-4. Проверьте статус:
-
-```cmd
-copysab-loader status
-```
-
-5. Запустите:
-
-```cmd
-copysab-loader run ..\..\..\core\Release\CopySAB.dll
-```
-
-или, если `CopySAB.dll` лежит рядом с `copysab-loader.exe`:
+2. Скопируйте `CopySAB.dll` рядом с `copysab-loader.exe` (инъекция разрешена только из доверенных директорий: папка loader'а или `%ProgramFiles%\CopySAB`).
+3. Откройте **командную строку от имени администратора** и перейдите в каталог с артефактами.
+4. Запустите и проверьте:
 
 ```cmd
 copysab-loader run
+copysab-loader status
 ```
 
-6. Остановите и выгрузите DLL:
+5. Перезапустите Explorer, чтобы применить классическое контекстное меню:
+
+```cmd
+powershell -File tools\pipe-client.ps1 -Json "{\"id\":\"1\",\"type\":\"RestartExplorer\"}"
+```
+
+(ядро перезапускается вместе с Explorer — после перезапуска снова выполните `copysab-loader run`, либо используйте автозагрузку).
+
+6. Остановка и выгрузка:
 
 ```cmd
 copysab-loader stop
@@ -108,35 +93,18 @@ copysab-loader stop
 7. Автозагрузка (регистрация в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`):
 
 ```cmd
-copysab-loader install ..\..\..\core\Release\CopySAB.dll
+copysab-loader install
 copysab-loader uninstall
 ```
 
-### Что происходит при запуске
-
-- `copysab-loader` находит `explorer.exe`, выделяет в нём память и удалённо вызывает `LoadLibraryW`.
-- Затем вызывается экспорт `StartHook`, который в отдельном потоке запускает `Loader::Run`.
-- `Loader` стартует named pipe, watchdog и инициализирует включённые модули.
-- Конфиг читается из `%ProgramData%\CopySAB\config.json` (fallback — `%Temp%\CopySAB\config.json`).
-- Изменение позиции панели задач и классического контекстного меню **требуют перезапуска Explorer** (через `RestartExplorer` по IPC, вручную или watchdog).
-
 ## Тесты
-
-После сборки с `-DCOPYSAB_BUILD_TESTS=ON` (по умолчанию):
 
 ```cmd
 ctest --test-dir build -C Release --output-on-failure
+dotnet test src\settings\CopySAB.Settings.sln -c Release
 ```
 
-или напрямую:
-
-```cmd
-build\src\tests\Release\copysab_tests.exe
-build\src\tests\Release\copysab_search_provider_tests.exe
-build\src\tests\Release\copysab_startmenu_interception_tests.exe
-```
-
-На текущий момент проходит **84** теста (один тест `SymbolResolver.ResolveKnownKernel32Export` пропускается, т.к. требует символов ядра).
+На текущий момент: **111** тестов C++ (googletest) и **13** тестов C# (xunit), все зелёные. Один тест `SymbolResolver.ResolveKnownKernel32Export` пропускается без доступа к символам ядра.
 
 ## Структура репозитория
 
@@ -146,42 +114,35 @@ build\src\tests\Release\copysab_startmenu_interception_tests.exe
 ├── README.md
 ├── LICENSE
 ├── docs/
-│   ├── adr/
-│   │   ├── README.md
-│   │   ├── 001-tech-stack.md
-│   │   ├── 002-hook-engine.md
-│   │   └── 003-injection-method.md
-│   ├── api/
-│   │   └── ipc-protocol.md
-│   ├── qa/
-│   │   ├── acceptance-checklist.md
-│   │   ├── live-test-checklist.md   ← этот документ
-│   │   └── vm-lab.md
-│   └── research/
-│       └── explorer-symbols.md
+│   ├── adr/         # 001 tech-stack, 002 hook-engine, 003 injection-method
+│   ├── api/         # ipc-protocol.md
+│   ├── qa/          # чеклисты приёмки, живого теста, security-аудит, silent-failures
+│   ├── research/    # explorer-symbols.md, taskbar-symbols-26300.md
+│   └── project-status.md
 ├── src/
-│   ├── core/          # Loader, Injector, PipeServer, Watchdog, Logger, ConfigManager
-│   ├── hooking/       # HookEngine (MinHook), SymbolResolver (dbghelp), PatternScanner
-│   ├── loader/        # copysab-loader CLI
+│   ├── core/        # Loader, Injector, PipeServer, Watchdog, Logger, ConfigManager
+│   ├── hooking/     # HookEngine (MinHook), SymbolResolver (dbghelp), PatternScanner
+│   ├── loader/      # copysab-loader CLI
 │   ├── modules/
-│   │   ├── taskbar/   # Метрики, HookSpec, позиция через StuckRects3
-│   │   ├── startmenu/ # Окно Win7-стиля, перехват Win, JumpList, Search, PowerActions
-│   │   └── explorer/  # Контекстное меню (реестр + hook-заглушка), ribbon-заглушка
-│   ├── settings/      # WPF .NET 8 GUI + PipeClient (в разработке)
-│   ├── updater/       # Заготовка сервиса обновлений, реализован только VersionCompare
-│   ├── installer/     # README WiX-инсталлятора
-│   └── tests/         # Юнит-тесты на googletest
-└── .kimi-code/        # Плагин ECC, не входит в сборку
+│   │   ├── taskbar/   # каркас (выключен по умолчанию)
+│   │   ├── startmenu/ # каркас: окно Win7-стиля, перехват Win (выключен по умолчанию)
+│   │   └── explorer/  # классическое контекстное меню (основная фича)
+│   ├── settings/    # WPF .NET 8 GUI + PipeClient
+│   ├── updater/     # проверка/загрузка обновлений (WinHTTP + SHA-256 + Authenticode)
+│   ├── installer/   # WiX v4 MSI
+│   └── tests/       # юнит-тесты googletest
+├── tools/           # testhost, pipe-client, symdump и другие утилиты исследования
+└── .kimi-code/      # Плагин ECC, не входит в сборку
 ```
 
 ## Конфигурация
 
-Файл `%ProgramData%\CopySAB\config.json`:
+Файл `%ProgramData%\CopySAB\config.json` (создаётся автоматически с дефолтами):
 
 ```json
 {
   "taskbar": {
-    "enabled": true,
+    "enabled": false,
     "combine_buttons": false,
     "show_labels": true,
     "taskbar_position": 0,
@@ -189,7 +150,7 @@ build\src\tests\Release\copysab_startmenu_interception_tests.exe
     "classic_tray": false
   },
   "start_menu": {
-    "enabled": true
+    "enabled": false
   },
   "explorer": {
     "enabled": true
@@ -197,13 +158,13 @@ build\src\tests\Release\copysab_startmenu_interception_tests.exe
 }
 ```
 
-- `taskbar_position`: `0` — снизу, `1` — сверху, `2` — слева, `3` — справа.
-- Изменения можно применить через IPC (`SetConfig`), либо перезапустить `explorer.exe` вручную.
+- Изменения применяются через IPC (`SetConfig`) или GUI-настройщик, либо перезапуском `explorer.exe`.
+- `taskbar_position`: `0` — снизу, `1` — сверху, `2` — слева, `3` — справа (действует только если модуль taskbar включён; на современных билдах Windows 11 ОС игнорирует перенос панели через реестр).
 
 ## Связанная документация
 
 - `docs/api/ipc-protocol.md` — протокол named pipe.
 - `docs/qa/live-test-checklist.md` — чеклист живого тестирования.
-- `docs/qa/vm-lab.md` — подготовка VM-лаборатории.
-- `docs/research/explorer-symbols.md` — символы и интерфейсы Windows shell.
+- `docs/qa/security-review.md`, `docs/qa/silent-failures.md` — аудиты.
+- `docs/research/taskbar-symbols-26300.md` — реверс панели задач build 26300.
 - `docs/adr/` — архитектурные решения.

@@ -409,9 +409,84 @@ int CmdUninstall() {
     return 1;
 }
 
+// Sends one IPC frame to the running core and returns its response payload.
+// Empty string on any failure.
+std::wstring SendPipeRequest(const char* jsonRequest) {
+    const Handle pipe(CreateFileW(L"\\\\.\\pipe\\TCMAB_v1", GENERIC_READ | GENERIC_WRITE,
+                                  0, nullptr, OPEN_EXISTING, 0, nullptr));
+    if (!pipe) {
+        return {};
+    }
+
+    const DWORD payloadLen = static_cast<DWORD>(strlen(jsonRequest));
+    uint8_t frame[4] = {
+        static_cast<uint8_t>(payloadLen), static_cast<uint8_t>(payloadLen >> 8),
+        static_cast<uint8_t>(payloadLen >> 16), static_cast<uint8_t>(payloadLen >> 24)};
+    DWORD written = 0;
+    if (!WriteFile(pipe.Get(), frame, 4, &written, nullptr) ||
+        !WriteFile(pipe.Get(), jsonRequest, payloadLen, &written, nullptr)) {
+        return {};
+    }
+    FlushFileBuffers(pipe.Get());
+
+    uint8_t lenBuf[4] = {};
+    DWORD read = 0;
+    if (!ReadFile(pipe.Get(), lenBuf, 4, &read, nullptr) || read != 4) {
+        return {};
+    }
+    const DWORD respLen = static_cast<DWORD>(lenBuf[0]) | (static_cast<DWORD>(lenBuf[1]) << 8) |
+                          (static_cast<DWORD>(lenBuf[2]) << 16) | (static_cast<DWORD>(lenBuf[3]) << 24);
+    if (respLen == 0 || respLen > 1024 * 1024) {
+        return {};
+    }
+    std::string response(respLen, '\0');
+    DWORD totalRead = 0;
+    while (totalRead < respLen) {
+        if (!ReadFile(pipe.Get(), response.data() + totalRead, respLen - totalRead, &read, nullptr)) {
+            return {};
+        }
+        if (read == 0) {
+            return {};
+        }
+        totalRead += read;
+    }
+
+    // Response is UTF-8 JSON; widen for printing.
+    const int wideLen = MultiByteToWideChar(CP_UTF8, 0, response.data(), static_cast<int>(response.size()), nullptr, 0);
+    if (wideLen <= 0) {
+        return {};
+    }
+    std::wstring wide(static_cast<size_t>(wideLen), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, response.data(), static_cast<int>(response.size()), wide.data(), wideLen);
+    return wide;
+}
+
+// apply = run + restart Explorer via IPC so registry changes take effect.
+int CmdApply(const RunCommandArgs& args) {
+    int runResult = CmdRun(args.dllPath, args.allowAnyPath);
+    if (runResult != 0) {
+        // "Already loaded" is fine for apply — the goal is an active core.
+        const DWORD pid = FindProcessId(L"explorer.exe");
+        if (pid == 0 || FindModuleBase(pid, L"TCMAB.dll") == 0) {
+            return runResult;
+        }
+        wprintf(L"core already active, continuing with restart\n");
+    }
+
+    Sleep(1000); // give the pipe server a moment to come up
+    const std::wstring response = SendPipeRequest("{\"id\":\"apply\",\"type\":\"RestartExplorer\"}");
+    if (response.empty()) {
+        fwprintf(stderr, L"RestartExplorer IPC failed; restart Explorer manually to apply\n");
+        return 1;
+    }
+    wprintf(L"explorer restart requested: %s\n", response.c_str());
+    return 0;
+}
+
 void PrintUsage() {
     wprintf(L"tcmab-loader <command> [dllPath]\n"
             L"  run [dllPath]      inject TCMAB.dll into explorer.exe and start\n"
+            L"  apply [dllPath]    run + restart Explorer (applies menu changes at once)\n"
             L"  stop [dllPath]     stop and unload TCMAB.dll\n"
             L"  status             check whether TCMAB.dll is loaded\n"
             L"  install [dllPath]  register autorun via HKCU Run key\n"
@@ -432,6 +507,10 @@ int wmain(int argc, wchar_t* argv[]) {
     if (command == L"run") {
         const RunCommandArgs args = ParseRunArgs(argc, argv, 1);
         return CmdRun(args.dllPath, args.allowAnyPath);
+    }
+    if (command == L"apply") {
+        const RunCommandArgs args = ParseRunArgs(argc, argv, 1);
+        return CmdApply(args);
     }
     if (command == L"stop") {
         return CmdStop(dllPath);

@@ -11,7 +11,7 @@
 
   <Package Name="TCMAB"
            Manufacturer="TCMAB"
-           Version="0.2.0"
+           Version="0.2.1"
            Language="1033"
            UpgradeCode="$(var.UpgradeCode)"
            Scope="perMachine">
@@ -41,7 +41,7 @@
   <Fragment>
     <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
       <!-- Core DLL injected into explorer.exe -->
-      <Component Id="TCMAB.dll" Guid="*">
+      <Component Id="TCMAB_dll" Guid="*">
         <File Id="TCMAB.dll"
               Source="$(var.ArtifactsDir)\src\core\Release\TCMAB.dll"
               KeyPath="yes" />
@@ -108,7 +108,7 @@
                          Type="string"
                          KeyPath="yes" />
           <RegistryValue Name="Version"
-                         Value="0.2.0"
+                         Value="0.2.1"
                          Type="string" />
         </RegistryKey>
       </Component>
@@ -152,6 +152,13 @@
                   Execute="immediate"
                   Return="ignore" />
 
+    <!-- Restart Explorer on uninstall so the stock menu returns immediately -->
+    <CustomAction Id="TCMAB_RestartExplorer"
+                  Directory="System32Folder"
+                  ExeCommand="cmd.exe /c taskkill /f /im explorer.exe &amp; timeout /t 2 /nobreak &gt;nul &amp; start &quot;&quot; explorer.exe"
+                  Execute="immediate"
+                  Return="asyncNoWait" />
+
     <!--
       Apply immediately on install/upgrade: run the loader right after the
       files are on disk. Immediate execution uses the installing user's token,
@@ -166,9 +173,10 @@
                   Return="asyncNoWait" />
 
     <InstallExecuteSequence>
-      <Custom Action="TCMAB_Run" After="InstallFiles" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="TCMAB_Run" After="InstallFiles" Condition="$TCMAB_dll &gt; 2" />
       <Custom Action="TCMAB_Stop" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot;" />
       <Custom Action="TCMAB_Uninstall" After="TCMAB_Stop" Condition="REMOVE=&quot;ALL&quot;" />
+      <Custom Action="TCMAB_RestartExplorer" After="TCMAB_Uninstall" Condition="REMOVE=&quot;ALL&quot;" />
     </InstallExecuteSequence>
   </Fragment>
 </Wix>

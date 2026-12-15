@@ -92,7 +92,7 @@ if (Test-Path $settingsExe -PathType Leaf) {
 }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$msiPath = Join-Path $OutDir 'TCMAB-0.1.1-x64.msi'
+$msiPath = Join-Path $OutDir 'TCMAB-0.2.0-x64.msi'
 
 $wixArgs += '-out'
 $wixArgs += $msiPath

@@ -40,7 +40,7 @@
 
 | Фича | Статус | Примечание |
 |------|--------|------------|
-| Инжекция `TCMAB.dll` в `explorer.exe` + `tcmab-loader` CLI | ✅ Проверено вживую | Команды: `run`, `stop`, `status`, `install`, `uninstall`; инъекция ограничена доверенными путями |
+| Инжекция `TCMAB.dll` в `explorer.exe` + `tcmab-loader` CLI | ✅ Проверено вживую | Команды: `run`, `watch`, `apply`, `stop`, `status`, `install`, `uninstall`; инъекция ограничена доверенными путями |
 | Ядро: `Loader`, `Injector`, `PipeServer`, `Watchdog`, `Logger`, `ConfigManager` | ✅ Проверено вживую | IPC через `\\.\pipe\TCMAB_v1` (ACL, лимит фрейма 1 МБ) |
 | **Explorer: классическое контекстное меню** | ✅ Проверено вживую | Блокировка CLSID через пустой `InprocServer32`; требует перезапуска Explorer; отключение модуля откатывает ключи |
 | IPC `GetStatus` / `SetConfig` / `ModuleToggle` / `RestartExplorer` | ✅ Проверено вживую | `RestartExplorer` перезапускает Explorer через отдельный helper-процесс |
@@ -102,7 +102,19 @@ src\installer\build.cmd
    powershell -File tools\pipe-client.ps1 -Json "{\"id\":\"1\",\"type\":\"RestartExplorer\"}"
    ```
 
-4. Остановка и выгрузка:
+4. Режим «установил и забыл» — постоянное наблюдение за `explorer.exe` и переинъекция при перезапуске:
+
+   ```cmd
+   tcmab-loader watch
+   ```
+
+   Запуск в фоне (например, из `HKCU\Run`):
+
+   ```cmd
+   start /b tcmab-loader watch
+   ```
+
+   Остановка watch-процесса и выгрузка DLL:
 
    ```cmd
    tcmab-loader stop
@@ -111,8 +123,14 @@ src\installer\build.cmd
 5. Автозагрузка (регистрация в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`):
 
    ```cmd
-   tcmab-loader install
+   tcmab-loader install   ; теперь записывает "...tcmab-loader.exe" watch
    tcmab-loader uninstall
+   ```
+
+6. Быстрое применение настроек — запуск ядра и перезапуск Explorer через IPC:
+
+   ```cmd
+   tcmab-loader apply
    ```
 
 ## Удаление

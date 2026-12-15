@@ -1,4 +1,6 @@
+using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using TCMAB.Settings.Models;
 using TCMAB.Settings.Services;
 
@@ -7,39 +9,59 @@ namespace TCMAB.Settings.ViewModels;
 public sealed class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly IPipeClient _pipeClient;
-    private Config _config = new();
-    private bool _isDirty;
+    private readonly IProcessLauncher _launcher;
+    private readonly DispatcherTimer? _timer;
+    private readonly string _loaderPath;
+
+    private bool _isEnabled;
     private bool _isBusy;
     private bool _isCoreAvailable;
-    private string _statusText = "Проверка подключения...";
-    private string? _coreVersion;
+    private bool _loaderMissing;
+    private string _statusText = "Проверка подключения…";
+    private DateTime _lastLoaderAttempt = DateTime.MinValue;
+    private bool _isDisposed;
 
     public MainViewModel(IPipeClient pipeClient)
+        : this(pipeClient, new ProcessLauncher())
     {
-        _pipeClient = pipeClient;
-
-        Explorer = new ExplorerViewModel(_config.Explorer, OnConfigChanged);
-
-        ApplyCommand = new RelayCommand(_ => _ = ApplyAsync(), _ => IsDirty && !IsBusy && IsCoreAvailable);
-        RefreshCommand = new RelayCommand(_ => _ = RefreshAsync(), _ => !IsBusy);
-        RestartExplorerCommand = new RelayCommand(_ => _ = RestartExplorerAsync(), _ => !IsBusy && IsCoreAvailable);
-
-        _ = RefreshAsync();
     }
 
-    public ExplorerViewModel Explorer { get; private set; }
-
-    public RelayCommand ApplyCommand { get; }
-    public RelayCommand RefreshCommand { get; }
-    public RelayCommand RestartExplorerCommand { get; }
-
-    public bool IsDirty
+    public MainViewModel(IPipeClient pipeClient, IProcessLauncher launcher)
+        : this(pipeClient, launcher, Path.Combine(AppContext.BaseDirectory, "tcmab-loader.exe"), enableAutoPoll: true, pollImmediately: true)
     {
-        get => _isDirty;
+    }
+
+    public MainViewModel(IPipeClient pipeClient, IProcessLauncher launcher, string loaderPath, bool enableAutoPoll = true, bool pollImmediately = true)
+    {
+        _pipeClient = pipeClient;
+        _launcher = launcher;
+        _loaderPath = loaderPath;
+
+        ToggleCommand = new RelayCommand(_ => _ = ToggleAsync(), _ => !IsBusy);
+
+        if (enableAutoPoll && Application.Current?.Dispatcher is not null)
+        {
+            _timer = new DispatcherTimer(
+                TimeSpan.FromSeconds(3),
+                DispatcherPriority.Background,
+                (_, _) => _ = PollAsync(),
+                Application.Current.Dispatcher);
+            _timer.Start();
+        }
+
+        if (pollImmediately)
+            _ = PollAsync();
+    }
+
+    public RelayCommand ToggleCommand { get; }
+
+    public bool IsEnabled
+    {
+        get => _isEnabled;
         private set
         {
-            if (SetProperty(ref _isDirty, value))
-                ApplyCommand.RaiseCanExecuteChanged();
+            if (SetProperty(ref _isEnabled, value))
+                UpdateStatusText();
         }
     }
 
@@ -50,13 +72,14 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         {
             if (SetProperty(ref _isBusy, value))
             {
-                ApplyCommand.RaiseCanExecuteChanged();
-                RefreshCommand.RaiseCanExecuteChanged();
-                RestartExplorerCommand.RaiseCanExecuteChanged();
-                OnPropertyChanged(nameof(IsInputEnabled));
+                ToggleCommand.RaiseCanExecuteChanged();
+                OnPropertyChanged(nameof(IsNotBusy));
+                UpdateStatusText();
             }
         }
     }
+
+    public bool IsNotBusy => !IsBusy;
 
     public bool IsCoreAvailable
     {
@@ -64,16 +87,9 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         private set
         {
             if (SetProperty(ref _isCoreAvailable, value))
-            {
-                ApplyCommand.RaiseCanExecuteChanged();
-                RestartExplorerCommand.RaiseCanExecuteChanged();
-                OnPropertyChanged(nameof(IsInputEnabled));
-                OnPropertyChanged(nameof(CoreUnavailableMessageVisibility));
-            }
+                UpdateStatusText();
         }
     }
-
-    public bool IsInputEnabled => !IsBusy && IsCoreAvailable;
 
     public string StatusText
     {
@@ -81,132 +97,64 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         private set => SetProperty(ref _statusText, value);
     }
 
-    public string? CoreVersion
-    {
-        get => _coreVersion;
-        private set => SetProperty(ref _coreVersion, value);
-    }
-
-    public Visibility CoreUnavailableMessageVisibility => IsCoreAvailable ? Visibility.Collapsed : Visibility.Visible;
-
-    private void OnConfigChanged()
-    {
-        IsDirty = true;
-    }
-
-    private async Task ApplyAsync()
-    {
-        if (!IsDirty || IsBusy)
-            return;
-
-        IsBusy = true;
-        StatusText = "Применение настроек...";
-
-        try
-        {
-            var success = await _pipeClient.SetConfigAsync(_config);
-            if (success)
-            {
-                IsDirty = false;
-                await RefreshStatusAsync();
-                StatusText = "Настройки применены";
-            }
-            else
-            {
-                StatusText = $"Ошибка применения: {_pipeClient.LastError ?? "unknown"}";
-            }
-        }
-        catch (Exception ex)
-        {
-            StatusText = $"Ошибка: {ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    private async Task RefreshAsync()
+    public async Task PollAsync()
     {
         if (IsBusy)
             return;
 
-        IsBusy = true;
-        StatusText = "Обновление...";
-
-        try
-        {
-            var config = await _pipeClient.GetConfigAsync();
-            if (config is not null)
-            {
-                _config = config;
-                Explorer = new ExplorerViewModel(_config.Explorer, OnConfigChanged);
-                IsCoreAvailable = true;
-                IsDirty = false;
-                OnPropertyChanged(nameof(Explorer));
-            }
-            else
-            {
-                IsCoreAvailable = false;
-            }
-
-            await RefreshStatusAsync();
-        }
-        catch (Exception ex)
-        {
-            IsCoreAvailable = false;
-            StatusText = $"Ошибка подключения: {ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    private async Task RefreshStatusAsync()
-    {
         try
         {
             var status = await _pipeClient.GetStatusAsync();
             if (status is not null)
             {
-                CoreVersion = status.CoreVersion;
                 IsCoreAvailable = true;
-                StatusText = $"Подключено к ядру{(string.IsNullOrEmpty(CoreVersion) ? "" : $" {CoreVersion}")}";
+                _loaderMissing = false;
+
+                var config = await _pipeClient.GetConfigAsync();
+                if (config is not null)
+                {
+                    IsEnabled = config.Explorer.Enabled;
+                }
             }
             else
             {
                 IsCoreAvailable = false;
-                CoreVersion = null;
-                StatusText = $"Ядро не отвечает ({_pipeClient.LastError ?? "неизвестно"})";
             }
         }
         catch (Exception ex)
         {
             IsCoreAvailable = false;
-            CoreVersion = null;
             StatusText = $"Ошибка подключения: {ex.Message}";
+        }
+        finally
+        {
+            UpdateStatusText();
         }
     }
 
-    private async Task RestartExplorerAsync()
+    private async Task ToggleAsync()
     {
-        var result = MessageBox.Show(
-            "Перезапустить Проводник Windows? Все открытые окна Проводника будут закрыты.",
-            "Подтверждение",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (result != MessageBoxResult.Yes)
+        if (IsBusy)
             return;
 
+        var target = !IsEnabled;
         IsBusy = true;
-        StatusText = "Перезапуск Проводника...";
 
         try
         {
-            var success = await _pipeClient.RestartExplorerAsync();
-            StatusText = success ? "Проводник перезапущен" : $"Ошибка перезапуска: {_pipeClient.LastError ?? "unknown"}";
+            var status = await _pipeClient.GetStatusAsync();
+            if (status is not null)
+            {
+                await _pipeClient.ModuleToggleAsync("explorer", target);
+                await _pipeClient.RestartExplorerAsync();
+                IsEnabled = target;
+            }
+            else if (target)
+            {
+                var started = await TryStartLoaderAsync();
+                if (started)
+                    IsEnabled = target;
+            }
         }
         catch (Exception ex)
         {
@@ -215,11 +163,54 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         finally
         {
             IsBusy = false;
+            UpdateStatusText();
+        }
+    }
+
+    private async Task<bool> TryStartLoaderAsync()
+    {
+        if (!File.Exists(_loaderPath))
+        {
+            _loaderMissing = true;
+            return false;
+        }
+
+        if (DateTime.UtcNow - _lastLoaderAttempt < TimeSpan.FromSeconds(15))
+            return false;
+
+        _lastLoaderAttempt = DateTime.UtcNow;
+        _loaderMissing = false;
+        return await _launcher.StartHiddenAsync(_loaderPath, "apply");
+    }
+
+    private void UpdateStatusText()
+    {
+        if (IsBusy)
+        {
+            StatusText = "Применяю… Проводник перезапустится";
+        }
+        else if (!IsCoreAvailable && _loaderMissing)
+        {
+            StatusText = "Ядро недоступно";
+        }
+        else if (!IsCoreAvailable)
+        {
+            StatusText = "Ядро недоступно, восстанавливаю…";
+        }
+        else
+        {
+            StatusText = IsEnabled ? "Включено" : "Выключено";
         }
     }
 
     public void Dispose()
     {
+        if (_isDisposed)
+            return;
+
+        _isDisposed = true;
+        _timer?.Stop();
+
         if (_pipeClient is IDisposable disposable)
             disposable.Dispose();
     }

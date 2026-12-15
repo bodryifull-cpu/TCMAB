@@ -1,5 +1,6 @@
 add_executable(tcmab-loader
     main.cpp
+    AutorunCommand.cpp
     PathValidation.cpp
 )
 

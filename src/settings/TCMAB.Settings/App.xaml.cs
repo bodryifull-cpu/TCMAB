@@ -11,7 +11,8 @@ public partial class App : Application
         base.OnStartup(e);
 
         var pipeClient = new PipeClient();
-        var viewModel = new MainViewModel(pipeClient);
+        var launcher = new ProcessLauncher();
+        var viewModel = new MainViewModel(pipeClient, launcher);
 
         var window = new MainWindow { DataContext = viewModel };
         window.Closed += (_, _) => viewModel.Dispose();

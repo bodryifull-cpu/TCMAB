@@ -2,9 +2,11 @@
 //
 // Commands:
 //   run [dllPath]      Inject TCMAB.dll into explorer.exe and call StartHook.
-//   stop [dllPath]     Call StopHook in explorer.exe, then unload the DLL.
+//   watch [dllPath]    Resident loop: inject into explorer whenever needed.
+//   apply [dllPath]    run + restart Explorer via IPC.
+//   stop [dllPath]     Signal watch mode to exit, then stop and unload the DLL.
 //   status [dllPath]   Report whether TCMAB.dll is loaded in explorer.exe.
-//   install [dllPath]  Register autorun (HKCU Run key) for "run" command.
+//   install [dllPath]  Register autorun (HKCU Run key) for "watch" command.
 //   uninstall          Remove autorun registration.
 
 #define NOMINMAX
@@ -13,6 +15,7 @@
 #include <tlhelp32.h>
 #include <dbghelp.h>
 
+#include "AutorunCommand.h"
 #include "PathValidation.h"
 
 #include <cstdint>
@@ -27,6 +30,8 @@ constexpr wchar_t kDllFileName[] = L"TCMAB.dll";
 constexpr wchar_t kExplorerName[] = L"explorer.exe";
 constexpr wchar_t kRunKeyPath[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kRunValueName[] = L"TCMAB";
+constexpr wchar_t kStopEventName[] = L"Local\\TCMAB_StopWatch";
+constexpr DWORD kWatchIntervalMs = 5000;
 
 class Handle {
 public:
@@ -219,21 +224,61 @@ DWORD InjectLibrary(HANDLE process, const std::wstring& dllPath) {
 Handle OpenExplorer(DWORD* outPid) {
     const DWORD pid = FindProcessId(kExplorerName);
     if (pid == 0) {
-        fwprintf(stderr, L"explorer.exe not found\n");
         return Handle();
     }
     Handle process(OpenProcess(
         PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE |
             PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
         FALSE, pid));
-    if (!process) {
-        fwprintf(stderr, L"OpenProcess(%lu) failed: %lu\n", pid, GetLastError());
-        return Handle();
-    }
     if (outPid != nullptr) {
         *outPid = pid;
     }
     return process;
+}
+
+struct CoreLoadResult {
+    DWORD pid = 0;
+    DWORD error = ERROR_SUCCESS;
+    bool alreadyLoaded = false;
+};
+
+// Injects TCMAB.dll into explorer.exe and calls StartHook when it is not
+// already loaded. Returns the pid of the explorer instance and an error code.
+// On success the DLL is active in explorer.exe.
+CoreLoadResult EnsureCoreLoaded(const std::wstring& dllPath) {
+    CoreLoadResult result;
+    result.pid = FindProcessId(kExplorerName);
+    if (result.pid == 0) {
+        result.error = ERROR_NOT_FOUND;
+        return result;
+    }
+
+    Handle process = OpenExplorer(&result.pid);
+    if (!process) {
+        result.error = GetLastError();
+        return result;
+    }
+
+    if (FindModuleBase(result.pid, kDllFileName) != 0) {
+        result.alreadyLoaded = true;
+        return result;
+    }
+
+    DWORD error = InjectLibrary(process.Get(), dllPath);
+    if (error != ERROR_SUCCESS) {
+        result.error = error;
+        return result;
+    }
+
+    const uintptr_t base = FindModuleBase(result.pid, kDllFileName);
+    const uintptr_t startHookRva = GetExportRva(dllPath, "StartHook");
+    if (base == 0 || startHookRva == 0) {
+        result.error = ERROR_PROC_NOT_FOUND;
+        return result;
+    }
+
+    result.error = RunRemoteThread(process.Get(), base + startHookRva, nullptr);
+    return result;
 }
 
 struct RunCommandArgs {
@@ -256,52 +301,68 @@ RunCommandArgs ParseRunArgs(int argc, wchar_t* argv[], int commandIndex) {
     return args;
 }
 
-int CmdRun(const std::wstring& dllPath, bool allowAnyPath) {
+bool ValidateDllPath(const std::wstring& dllPath, bool allowAnyPath) {
     if (!allowAnyPath) {
         const std::vector<std::wstring> trustedDirs = tcmab::GetTrustedDllDirectories();
         if (!tcmab::IsTrustedDllPath(dllPath, trustedDirs)) {
             fwprintf(stderr,
                      L"DLL path is not in a trusted location. Use --allow-any-path only for debugging.\n");
-            return 1;
+            return false;
         }
     } else {
         fwprintf(stderr, L"Warning: --allow-any-path disables DLL path validation\n");
     }
+    return true;
+}
 
-    DWORD pid = 0;
-    Handle process = OpenExplorer(&pid);
-    if (!process) {
+int CmdRun(const std::wstring& dllPath, bool allowAnyPath) {
+    if (!ValidateDllPath(dllPath, allowAnyPath)) {
         return 1;
     }
 
-    if (FindModuleBase(pid, kDllFileName) != 0) {
-        fwprintf(stderr, L"TCMAB.dll is already loaded in explorer.exe\n");
+    const CoreLoadResult result = EnsureCoreLoaded(dllPath);
+    if (result.error != ERROR_SUCCESS || result.alreadyLoaded) {
+        if (result.error == ERROR_NOT_FOUND) {
+            fwprintf(stderr, L"explorer.exe not found\n");
+        } else if (result.alreadyLoaded) {
+            fwprintf(stderr, L"TCMAB.dll is already loaded in explorer.exe\n");
+        } else if (result.error == ERROR_PROC_NOT_FOUND) {
+            fwprintf(stderr, L"failed to resolve StartHook\n");
+        } else {
+            fwprintf(stderr, L"injection/StartHook failed: %lu\n", result.error);
+        }
         return 1;
     }
 
-    DWORD error = InjectLibrary(process.Get(), dllPath);
-    if (error != ERROR_SUCCESS) {
-        fwprintf(stderr, L"injection failed: %lu\n", error);
-        return 1;
-    }
+    wprintf(L"TCMAB started in explorer.exe (pid %lu), StartHook exit=%lu\n", result.pid, result.error);
+    return 0;
+}
 
-    const uintptr_t base = FindModuleBase(pid, kDllFileName);
-    const uintptr_t startHookRva = GetExportRva(dllPath, "StartHook");
-    if (base == 0 || startHookRva == 0) {
-        fwprintf(stderr, L"failed to resolve StartHook (base=%p rva=%p)\n",
-                 reinterpret_cast<void*>(base), reinterpret_cast<void*>(startHookRva));
-        return 1;
+Handle OpenStopEvent(DWORD desiredAccess) {
+    HANDLE event = OpenEventW(desiredAccess, FALSE, kStopEventName);
+    if (event != nullptr) {
+        return Handle(event);
     }
-
-    error = RunRemoteThread(process.Get(), base + startHookRva, nullptr);
-    wprintf(L"TCMAB started in explorer.exe (pid %lu), StartHook exit=%lu\n", pid, error);
-    return error == ERROR_SUCCESS ? 0 : 1;
+    event = CreateEventW(nullptr, TRUE, FALSE, kStopEventName);
+    return Handle(event);
 }
 
 int CmdStop(const std::wstring& dllPath) {
+    const Handle stopEvent = OpenStopEvent(EVENT_MODIFY_STATE);
+    if (stopEvent) {
+        SetEvent(stopEvent.Get());
+        Sleep(1000);
+        ResetEvent(stopEvent.Get());
+    }
+
     DWORD pid = 0;
-    Handle process = OpenExplorer(&pid);
+    const Handle process = OpenExplorer(&pid);
     if (!process) {
+        if (pid == 0) {
+            fwprintf(stderr, L"explorer.exe not found\n");
+        } else {
+            fwprintf(stderr, L"OpenProcess(%lu) failed: %lu\n", pid, GetLastError());
+        }
         return 1;
     }
 
@@ -363,11 +424,7 @@ int CmdInstall(const std::wstring& dllPath) {
         return 1;
     }
 
-    std::wstring command = L"\"";
-    command += exePath;
-    command += L"\" run \"";
-    command += dllPath;
-    command += L"\"";
+    const std::wstring command = tcmab::BuildAutorunCommand(exePath, dllPath);
 
     HKEY key = nullptr;
     LSTATUS status = RegCreateKeyExW(HKEY_CURRENT_USER, kRunKeyPath, 0, nullptr, 0,
@@ -465,7 +522,7 @@ std::wstring SendPipeRequest(const char* jsonRequest) {
 int CmdApply(const RunCommandArgs& args) {
     int runResult = CmdRun(args.dllPath, args.allowAnyPath);
     if (runResult != 0) {
-        // "Already loaded" is fine for apply — the goal is an active core.
+        // "Already loaded" is fine for apply -- the goal is an active core.
         const DWORD pid = FindProcessId(L"explorer.exe");
         if (pid == 0 || FindModuleBase(pid, L"TCMAB.dll") == 0) {
             return runResult;
@@ -483,11 +540,70 @@ int CmdApply(const RunCommandArgs& args) {
     return 0;
 }
 
+struct WatchState {
+    DWORD pid = 0;
+    bool loaded = false;
+    bool failurePrinted = false;
+};
+
+int CmdWatch(const std::wstring& dllPath, bool allowAnyPath) {
+    if (!ValidateDllPath(dllPath, allowAnyPath)) {
+        return 1;
+    }
+
+    FreeConsole();
+
+    const Handle stopEvent = OpenStopEvent(SYNCHRONIZE);
+    if (!stopEvent) {
+        fwprintf(stderr, L"failed to open stop event: %lu\n", GetLastError());
+        return 1;
+    }
+
+    WatchState state;
+    do {
+        const CoreLoadResult result = EnsureCoreLoaded(dllPath);
+        if (result.error == ERROR_SUCCESS) {
+            if (!state.loaded || state.pid != result.pid) {
+                if (result.alreadyLoaded) {
+                    wprintf(L"TCMAB.dll is loaded in explorer.exe (pid %lu)\n", result.pid);
+                } else {
+                    wprintf(L"TCMAB started in explorer.exe (pid %lu)\n", result.pid);
+                }
+            }
+            state = {result.pid, true, false};
+        } else if (result.error == ERROR_NOT_FOUND) {
+            if (state.pid != 0) {
+                wprintf(L"explorer.exe not found; waiting...\n");
+            }
+            state = {};
+        } else {
+            if (state.loaded || state.pid != result.pid || !state.failurePrinted) {
+                fwprintf(stderr,
+                         L"TCMAB load failed in explorer.exe (pid %lu): %lu\n",
+                         result.pid, result.error);
+            }
+            state = {result.pid, false, true};
+        }
+
+        const DWORD waitResult = WaitForSingleObject(stopEvent.Get(), kWatchIntervalMs);
+        if (waitResult == WAIT_OBJECT_0) {
+            break;
+        }
+        if (waitResult == WAIT_FAILED) {
+            fwprintf(stderr, L"WaitForSingleObject failed: %lu\n", GetLastError());
+            return 1;
+        }
+    } while (true);
+
+    return 0;
+}
+
 void PrintUsage() {
     wprintf(L"tcmab-loader <command> [dllPath]\n"
             L"  run [dllPath]      inject TCMAB.dll into explorer.exe and start\n"
+            L"  watch [dllPath]    keep TCMAB.dll loaded in explorer.exe (set-and-forget)\n"
             L"  apply [dllPath]    run + restart Explorer (applies menu changes at once)\n"
-            L"  stop [dllPath]     stop and unload TCMAB.dll\n"
+            L"  stop [dllPath]     stop watch mode, then stop and unload TCMAB.dll\n"
             L"  status             check whether TCMAB.dll is loaded\n"
             L"  install [dllPath]  register autorun via HKCU Run key\n"
             L"  uninstall          remove autorun registration\n");
@@ -507,6 +623,10 @@ int wmain(int argc, wchar_t* argv[]) {
     if (command == L"run") {
         const RunCommandArgs args = ParseRunArgs(argc, argv, 1);
         return CmdRun(args.dllPath, args.allowAnyPath);
+    }
+    if (command == L"watch") {
+        const RunCommandArgs args = ParseRunArgs(argc, argv, 1);
+        return CmdWatch(args.dllPath, args.allowAnyPath);
     }
     if (command == L"apply") {
         const RunCommandArgs args = ParseRunArgs(argc, argv, 1);

@@ -11,7 +11,7 @@
 
   <Package Name="TCMAB"
            Manufacturer="TCMAB"
-           Version="0.1.1"
+           Version="0.2.0"
            Language="1033"
            UpgradeCode="$(var.UpgradeCode)"
            Scope="perMachine">
@@ -108,7 +108,7 @@
                          Type="string"
                          KeyPath="yes" />
           <RegistryValue Name="Version"
-                         Value="0.1.1"
+                         Value="0.2.0"
                          Type="string" />
         </RegistryKey>
       </Component>

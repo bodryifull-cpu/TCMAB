@@ -4,41 +4,32 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="TCMAB Settings" Height="320" Width="480"
-        MinHeight="260" MinWidth="360"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
+        Title="TCMAB" Height="200" Width="320"
+        MinHeight="180" MinWidth="280"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResize">
+    <Grid Margin="24,20">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="#FFFEF3C7" BorderBrush="#FFF59E0B" BorderThickness="0,0,0,1"
-                Padding="12,8" Visibility="{Binding CoreUnavailableMessageVisibility}">
-            <TextBlock TextWrapping="Wrap"
-                       Text="Ядро TCMAB не загружено или недоступно. Настройки нельзя изменить до подключения к \\.\\pipe\\TCMAB_v1. Запустите Проводник с установленным TCMAB и нажмите «Обновить»." />
-        </Border>
+        <ToggleButton Grid.Row="0"
+                      Content="Классическое контекстное меню"
+                      IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                      Command="{Binding ToggleCommand}"
+                      IsEnabled="{Binding IsNotBusy}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Padding="20,14"
+                      FontSize="15" />
 
-        <GroupBox Grid.Row="1" Margin="12" Header="Проводник" IsEnabled="{Binding IsInputEnabled}">
-            <StackPanel Margin="16">
-                <TextBlock Text="Классическое контекстное меню" Style="{StaticResource SectionHeaderStyle}" />
-                <CheckBox Content="Включить классическое контекстное меню Проводника Windows 11"
-                          IsChecked="{Binding Explorer.Enabled}" />
-            </StackPanel>
-        </GroupBox>
-
-        <StatusBar Grid.Row="2">
-            <StatusBarItem>
-                <TextBlock Text="{Binding StatusText}" />
-            </StatusBarItem>
-            <StatusBarItem HorizontalAlignment="Right">
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="Обновить" Command="{Binding RefreshCommand}" Padding="12,4" Margin="4,0" />
-                    <Button Content="Применить" Command="{Binding ApplyCommand}" Padding="12,4" Margin="4,0" />
-                    <Button Content="Перезапустить Проводник" Command="{Binding RestartExplorerCommand}" Padding="12,4" Margin="4,0,0,0" />
-                </StackPanel>
-            </StatusBarItem>
-        </StatusBar>
+        <TextBlock Grid.Row="1"
+                   Text="{Binding StatusText}"
+                   HorizontalAlignment="Center"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Margin="0,16,0,0"
+                   Foreground="DimGray" />
     </Grid>
 </Window>

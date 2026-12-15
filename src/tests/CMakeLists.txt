@@ -9,8 +9,10 @@ add_executable(tcmab_tests
 
 target_sources(tcmab_tests PRIVATE
     config_manager_tests.cpp
+    loader_tests.cpp
     updater_tests.cpp
     security_fixes_tests.cpp
+    ../loader/AutorunCommand.cpp
     ../loader/PathValidation.cpp
 )
 

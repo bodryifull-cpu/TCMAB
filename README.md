@@ -6,7 +6,7 @@
 
 ## Быстрая установка
 
-1. Скачайте `TCMAB-0.1.0-x64.msi` из [Releases](https://github.com/имя-репозитория/TCMAB/releases).
+1. Скачайте `TCMAB-0.1.0-x64.msi` из [Releases](https://github.com/bodryifull-cpu/TCMAB/releases).
 2. Запустите MSI и завершите установку.
 3. Перезапустите Проводник:
    - нажмите кнопку **«Перезапустить Explorer»** в GUI TCMAB, либо

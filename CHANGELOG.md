@@ -17,4 +17,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Built-in updater over HTTPS with SHA-256 and Authenticode verification.
 - 48 C++ unit tests (googletest) and 10 C# unit tests (xUnit).
 
-[0.1.0]: https://github.com/имя-репозитория/TCMAB/releases/tag/v0.1.0
+[0.1.0]: https://github.com/bodryifull-cpu/TCMAB/releases/tag/v0.1.0

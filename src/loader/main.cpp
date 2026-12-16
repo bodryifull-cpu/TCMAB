@@ -445,13 +445,43 @@ int CmdInstall(const std::wstring& dllPath) {
     return 0;
 }
 
+constexpr wchar_t kClsidOverride1[] =
+    L"Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
+constexpr wchar_t kClsidOverride2[] =
+    L"Software\\Classes\\CLSID\\{51668040-5e31-4023-bbe3-149163bd80f1}";
+
+// Deletes the CLSID overrides and the autorun value under every loaded user
+// hive. MSI custom actions run as SYSTEM, where HKEY_CURRENT_USER is the
+// SYSTEM hive — so walk HKEY_USERS instead of touching the caller's HKCU.
+void DeleteOverridesInAllUserHives() {
+    wchar_t name[256] = {};
+    DWORD index = 0;
+    while (RegEnumKeyW(HKEY_USERS, index, name, static_cast<DWORD>(std::size(name))) ==
+           ERROR_SUCCESS) {
+        // Real user hives look like S-1-5-21-... (skip .DEFAULT, *_Classes, S-1-5-18/19/20).
+        if (wcsncmp(name, L"S-1-5-21-", 9) == 0 && wcsstr(name, L"_Classes") == nullptr) {
+            HKEY hive = nullptr;
+            if (RegOpenKeyExW(HKEY_USERS, name, 0, KEY_ALL_ACCESS, &hive) == ERROR_SUCCESS) {
+                RegDeleteTreeW(hive, kClsidOverride1);
+                RegDeleteTreeW(hive, kClsidOverride2);
+                HKEY runKey = nullptr;
+                if (RegOpenKeyExW(hive, kRunKeyPath, 0, KEY_SET_VALUE, &runKey) == ERROR_SUCCESS) {
+                    RegDeleteValueW(runKey, kRunValueName);
+                    RegCloseKey(runKey);
+                }
+                RegCloseKey(hive);
+            }
+        }
+        ++index;
+    }
+}
+
 int CmdUninstall() {
-    // Revert the classic context menu keys regardless of whether the core is
-    // currently loaded — uninstall must always restore the stock menu.
-    RegDeleteTreeW(HKEY_CURRENT_USER,
-                   L"Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}");
-    RegDeleteTreeW(HKEY_CURRENT_USER,
-                   L"Software\\Classes\\CLSID\\{51668040-5e31-4023-bbe3-149163bd80f1}");
+    // Revert the classic context menu keys for all users, regardless of
+    // whether the core is loaded or which account invoked us (SYSTEM in MSI).
+    DeleteOverridesInAllUserHives();
+    RegDeleteTreeW(HKEY_CURRENT_USER, kClsidOverride1);
+    RegDeleteTreeW(HKEY_CURRENT_USER, kClsidOverride2);
 
     HKEY key = nullptr;
     LSTATUS status = RegOpenKeyExW(HKEY_CURRENT_USER, kRunKeyPath, 0, KEY_SET_VALUE, &key);
@@ -547,6 +577,81 @@ int CmdApply(const RunCommandArgs& args) {
     return 0;
 }
 
+// restart-explorer: kill the shell and relaunch it in the user's session.
+// From SYSTEM (MSI custom actions) the relaunch goes through the user token;
+// from a regular user a detached helper does it.
+int CmdRestartExplorer() {
+    const DWORD sessionId = WTSGetActiveConsoleSessionId();
+    if (sessionId != 0xFFFFFFFF) {
+        // Find explorer in the active session and clone its token for relaunch.
+        const DWORD explorerPid = FindProcessId(kExplorerName);
+        if (explorerPid != 0) {
+            const Handle explorerProc(OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, explorerPid));
+            HANDLE userToken = nullptr;
+            HANDLE primaryToken = nullptr;
+            if (explorerProc &&
+                OpenProcessToken(explorerProc.Get(), TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY |
+                                                    TOKEN_QUERY, &userToken) &&
+                DuplicateTokenEx(userToken, MAXIMUM_ALLOWED, nullptr, SecurityImpersonation,
+                                 TokenPrimary, &primaryToken)) {
+                // Kill the shell first, then start it again as the user.
+                const Handle killProc(OpenProcess(PROCESS_TERMINATE, FALSE, explorerPid));
+                if (killProc) {
+                    TerminateProcess(killProc.Get(), 0);
+                }
+                Sleep(1500);
+
+                wchar_t systemRoot[MAX_PATH] = {};
+                GetEnvironmentVariableW(L"SystemRoot", systemRoot,
+                                        static_cast<DWORD>(std::size(systemRoot)));
+                std::wstring explorerPath = std::wstring(systemRoot) + L"\\explorer.exe";
+
+                STARTUPINFOW si = {};
+                si.cb = sizeof(si);
+                si.lpDesktop = const_cast<LPWSTR>(L"winsta0\\default");
+                PROCESS_INFORMATION pi = {};
+                if (CreateProcessAsUserW(primaryToken, explorerPath.c_str(), explorerPath.data(),
+                                         nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+                    CloseHandle(pi.hProcess);
+                    CloseHandle(pi.hThread);
+                    if (userToken) CloseHandle(userToken);
+                    CloseHandle(primaryToken);
+                    wprintf(L"explorer restarted in user session\n");
+                    return 0;
+                }
+            }
+            if (userToken) CloseHandle(userToken);
+            if (primaryToken) CloseHandle(primaryToken);
+            // Fall through to the helper if the token path failed.
+        }
+    }
+
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    PROCESS_INFORMATION pi = {};
+
+    wchar_t cmdPath[MAX_PATH] = {};
+    if (GetSystemDirectoryW(cmdPath, static_cast<UINT>(std::size(cmdPath))) == 0) {
+        fwprintf(stderr, L"GetSystemDirectoryW failed: %lu\n", GetLastError());
+        return 1;
+    }
+    std::wstring cmdExe = std::wstring(cmdPath) + L"\\cmd.exe";
+    std::wstring command =
+        L"/c taskkill /f /im explorer.exe & timeout /t 2 /nobreak >nul & start \"\" explorer.exe";
+
+    if (!CreateProcessW(cmdExe.c_str(), command.data(), nullptr, nullptr, FALSE,
+                        CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &si, &pi)) {
+        fwprintf(stderr, L"CreateProcessW failed: %lu\n", GetLastError());
+        return 1;
+    }
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    wprintf(L"explorer restart helper spawned\n");
+    return 0;
+}
+
 struct WatchState {
     DWORD pid = 0;
     bool loaded = false;
@@ -610,6 +715,7 @@ void PrintUsage() {
             L"  run [dllPath]      inject TCMAB.dll into explorer.exe and start\n"
             L"  watch [dllPath]    keep TCMAB.dll loaded in explorer.exe (set-and-forget)\n"
             L"  apply [dllPath]    run + restart Explorer (applies menu changes at once)\n"
+            L"  restart-explorer   restart Explorer without touching the core\n"
             L"  stop [dllPath]     stop watch mode, then stop and unload TCMAB.dll\n"
             L"  status             check whether TCMAB.dll is loaded\n"
             L"  install [dllPath]  register autorun via HKCU Run key\n"
@@ -638,6 +744,9 @@ int wmain(int argc, wchar_t* argv[]) {
     if (command == L"apply") {
         const RunCommandArgs args = ParseRunArgs(argc, argv, 1);
         return CmdApply(args);
+    }
+    if (command == L"restart-explorer") {
+        return CmdRestartExplorer();
     }
     if (command == L"stop") {
         return CmdStop(dllPath);

@@ -11,7 +11,7 @@
 
   <Package Name="TCMAB"
            Manufacturer="TCMAB"
-           Version="0.2.1"
+           Version="0.3.0"
            Language="1033"
            UpgradeCode="$(var.UpgradeCode)"
            Scope="perMachine">
@@ -36,6 +36,47 @@
       <ComponentGroupRef Id="ShortcutComponents" />
       <?endif?>
     </Feature>
+
+    <!--
+      Custom actions run as SYSTEM in an elevated per-machine install.
+      - apply: injects into the user's explorer.exe; the core (running in the
+        user's session) writes the HKCU overrides — context-safe by design.
+      - uninstall: enumerates HKEY_USERS and removes the overrides and the
+        Run value from every loaded user hive — safe from SYSTEM.
+      - restart-explorer: relaunches the shell in the active console session
+        via the explorer token — safe from SYSTEM.
+    -->
+    <CustomAction Id="TCMAB_Stop"
+                  FileRef="tcmab_loader.exe"
+                  ExeCommand="stop"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+    <CustomAction Id="TCMAB_Uninstall"
+                  FileRef="tcmab_loader.exe"
+                  ExeCommand="uninstall"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+    <CustomAction Id="TCMAB_RestartExplorer"
+                  FileRef="tcmab_loader.exe"
+                  ExeCommand="restart-explorer"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="asyncNoWait" />
+    <CustomAction Id="TCMAB_Run"
+                  FileRef="tcmab_loader.exe"
+                  ExeCommand="apply"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
+    <InstallExecuteSequence>
+      <Custom Action="TCMAB_Run" Before="InstallFinalize" Condition="$TCMAB_dll &gt; 2" />
+      <Custom Action="TCMAB_Stop" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot;" />
+      <Custom Action="TCMAB_Uninstall" After="TCMAB_Stop" Condition="REMOVE=&quot;ALL&quot;" />
+      <Custom Action="TCMAB_RestartExplorer" After="TCMAB_Uninstall" Condition="REMOVE=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
   </Package>
 
   <Fragment>
@@ -108,7 +149,7 @@
                          Type="string"
                          KeyPath="yes" />
           <RegistryValue Name="Version"
-                         Value="0.2.1"
+                         Value="0.3.0"
                          Type="string" />
         </RegistryKey>
       </Component>
@@ -132,51 +173,4 @@
     <?endif?>
   </Fragment>
 
-  <Fragment>
-    <!--
-      Uninstall helper: stop the currently running TCMAB and remove the
-      per-user autorun registration for the user executing the uninstall.
-      Scheduled before RemoveFiles so tcmab-loader.exe is still on disk.
-      Running as an immediate action uses the installing user's token, so
-      loader.exe can clean up HKCU\...\Run for *that* user.
-    -->
-    <CustomAction Id="TCMAB_Stop"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[INSTALLFOLDER]tcmab-loader.exe&quot; stop"
-                  Execute="immediate"
-                  Return="ignore" />
-
-    <CustomAction Id="TCMAB_Uninstall"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[INSTALLFOLDER]tcmab-loader.exe&quot; uninstall"
-                  Execute="immediate"
-                  Return="ignore" />
-
-    <!-- Restart Explorer on uninstall so the stock menu returns immediately -->
-    <CustomAction Id="TCMAB_RestartExplorer"
-                  Directory="System32Folder"
-                  ExeCommand="cmd.exe /c taskkill /f /im explorer.exe &amp; timeout /t 2 /nobreak &gt;nul &amp; start &quot;&quot; explorer.exe"
-                  Execute="immediate"
-                  Return="asyncNoWait" />
-
-    <!--
-      Apply immediately on install/upgrade: run the loader right after the
-      files are on disk. Immediate execution uses the installing user's token,
-      so the injection and registry keys land for that user at once — without
-      waiting for the next logon (Active Setup covers later logons and other
-      users).
-    -->
-    <CustomAction Id="TCMAB_Run"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[INSTALLFOLDER]tcmab-loader.exe&quot; apply"
-                  Execute="immediate"
-                  Return="asyncNoWait" />
-
-    <InstallExecuteSequence>
-      <Custom Action="TCMAB_Run" After="InstallFiles" Condition="$TCMAB_dll &gt; 2" />
-      <Custom Action="TCMAB_Stop" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot;" />
-      <Custom Action="TCMAB_Uninstall" After="TCMAB_Stop" Condition="REMOVE=&quot;ALL&quot;" />
-      <Custom Action="TCMAB_RestartExplorer" After="TCMAB_Uninstall" Condition="REMOVE=&quot;ALL&quot;" />
-    </InstallExecuteSequence>
-  </Fragment>
 </Wix>
